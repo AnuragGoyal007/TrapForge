@@ -114,6 +114,8 @@ test('two Socket.IO clients play both rounds, rematch, and clean up on disconnec
   assert.ok(active.round.energy > warning.round.energy)
   const first = await drive(runner)
   assert.equal(first.roundResults[0].reason, 'finish')
+  assert.equal(first.roundResults[0].obstaclesPlaced, 1)
+  assert.equal(first.roundResults[0].trapHits, 0)
   assert.equal(first.roundResults[0].runnerId, joined.playerId)
   assert.equal(first.players.find(player => player.id === created.playerId).role, ROLE.RUNNER)
   assert.ok(first.players.every(player => !player.ready))

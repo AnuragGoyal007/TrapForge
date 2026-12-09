@@ -25,6 +25,7 @@ export function startRound(room) {
     energyUnits: MAX_ENERGY * TICK_RATE,
     obstacles: new Map(),
     obstacleId: 0,
+    trapHits: 0,
     collectedCoins: new Set(),
     input: EMPTY_INPUT,
     pendingPress: { jump: false, dash: false },
@@ -99,6 +100,8 @@ function endRound(room, reason) {
     maxProgressPx: round.runner.maxProgressPx,
     remainingLives: round.runner.lives,
     coins: round.runner.coins,
+    obstaclesPlaced: round.obstacleId,
+    trapHits: round.trapHits,
   }
   room.results.push(result)
   for (const player of room.players.values()) player.ready = false
@@ -140,7 +143,10 @@ export function stepRound(room) {
   const events = stepRunner(round, input, now, obstacles, previous, round.pendingPress)
   round.pendingPress.jump = false
   round.pendingPress.dash = false
-  if (events.damage) addActivity(room, 'damage', events.fell ? 'The Runner fell.' : 'The Runner took damage.')
+  if (events.damage) {
+    if (!events.fell) round.trapHits++
+    addActivity(room, 'damage', events.fell ? 'The Runner fell.' : 'The Runner took damage.')
+  }
   if (events.checkpoint) addActivity(room, 'checkpoint', `Checkpoint ${round.runner.checkpoint} reached.`)
   if (events.coins) addActivity(room, 'coin', 'The Runner collected a coin.')
   if (events.finished && now <= ROUND_MS) endRound(room, 'finish')

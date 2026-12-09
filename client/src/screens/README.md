@@ -7,7 +7,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints in two browser windows. For two laptops on the same LAN, open the host’s LAN URL from both laptops. The Vite proxy forwards Socket.IO to the game server on port 3001.
+Open the URL Vite prints in two browser windows. For two laptops on the same LAN, open the host’s LAN URL from both laptops. The Vite proxy forwards Socket.IO to the game server on port 3000.
 
 1. Enter a display name in each window. Create a room in the first window and copy its six-character code. Join with that code in the second window.
 2. Pick one Architect and one Runner. Select **Ready up** in both windows.
@@ -20,6 +20,6 @@ npm test
 npm run build -w @trapforge/client
 ```
 
-The Architect uses live snapshots of the map, obstacles, energy, and activity through the existing Socket.IO utility. The results count distinct obstacle IDs seen each round and non-fall damage events from the server activity feed. The server reports coins and the Runner’s dash cooldown. Power-up counts and Architect special abilities are unavailable on the current server.
+The Architect uses live snapshots of the map, obstacles, energy, and activity through the shared Socket.IO utility. Round results report server-counted placements, trap hits, and coins. The Runner can collect coins and use checkpoints. Power-ups and Architect special abilities are outside the current build.
 
 Use the root README’s environment settings if you run the server on another port or deploy the client and server to separate origins.

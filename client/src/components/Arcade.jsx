@@ -1,7 +1,6 @@
 import { ROLE } from '../../../shared/constants.js'
 
 const paths = {
-  logo: 'M2 5 12 1l10 4v14l-10 4-10-4Zm0 0 10 4 10-4M12 9v14M7 7l10-4',
   arrow: 'M4 12h15m-6-6 6 6-6 6',
   left: 'M20 12H5m6 6-6-6 6-6',
   bolt: 'm13 2-9 12h7l-1 8 10-12h-7z',
@@ -33,8 +32,8 @@ export function Icon({ name, size = 20, ...props }) {
 }
 
 export function Logo() {
-  return <span className="arcade-logo"><Icon name="logo" size={24} />
-    <span>BUILD <i>OR</i> BREAK</span>
+  return <span className="arcade-logo"><img src="/trapforge.svg" width="28" height="28" alt="" />
+    <span>Trap<i>Forge</i></span>
   </span>
 }
 

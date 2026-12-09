@@ -10,10 +10,9 @@ import Lobby from './screens/Lobby.jsx'
 import Results from './screens/Results.jsx'
 
 export default function App() {
-  const { socket, connection, room, playerId, pending, error, send } = useRoom()
+  const { socket, connection, state, playerId, pending, error, send } = useRoom()
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
-  const state = room?.state
   const me = state?.players.find(player => player.id === playerId)
   const opponent = state?.players.find(player => player.id !== playerId)
   const inGame = state?.phase === PHASE.COUNTDOWN || state?.phase === PHASE.PLAYING
@@ -32,7 +31,7 @@ export default function App() {
       {error && <div className="page-width"><Notice message={error} /></div>}
     </main>
   } else if (state.phase === PHASE.INTERMISSION || state.phase === PHASE.RESULTS) {
-    screen = <Results stats={room.stats} {...{ state, me, opponent, send, pending, error }} />
+    screen = <Results {...{ state, me, opponent, send, pending, error }} />
   }
 
   return <div className={`arcade-app ${inGame && me?.role === ROLE.RUNNER ? 'runner-theme' : ''}`}>

@@ -108,6 +108,10 @@ test('damage uses lives, a safe checkpoint, and a temporary invulnerability wind
   runner.x = MAP.slots[3].x
   stepRound(room)
   assert.equal(runner.lives, 2)
+  runner.x = MAP.finishX
+  stepRound(room)
+  assert.equal(room.results[0].obstaclesPlaced, 1)
+  assert.equal(room.results[0].trapHits, 1)
 })
 
 test('Runner input can cross the course, then the new round resets state and times out', () => {

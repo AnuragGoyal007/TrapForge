@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>TrapForge</title>
+  <rect x="3" y="3" width="58" height="58" rx="13" fill="#131020" stroke="#ba80ff" stroke-width="2"/>
+  <path fill="#bd88ff" d="M14 16h36v9H36v7h10v8H36v10h-9V25H14z"/>
+  <path fill="#6cf5df" d="M43 44h9v6h-9z"/>
+</svg>

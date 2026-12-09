@@ -71,6 +71,8 @@ import { ROLE, ROOM_CODE_ALPHABET } from './constants.js'
  * @property {number} maxProgressPx
  * @property {number} remainingLives
  * @property {number} coins
+ * @property {number} obstaclesPlaced
+ * @property {number} trapHits
  */
 /**
  * @typedef {Object} RoundSnapshot

@@ -5,7 +5,7 @@ import { Icon, Notice, RoleTag } from '../components/Arcade.jsx'
 const reasons = { finish: 'Reached the finish', time: 'Time expired', lives: 'Ran out of lives' }
 const time = ms => `${(ms / 1000).toFixed(2)} s`
 
-export default function Results({ state, stats, me, opponent, send, pending, error }) {
+export default function Results({ state, me, opponent, send, pending, error }) {
   const final = state.phase === PHASE.RESULTS
   const latest = state.roundResults.at(-1)
   const winnerId = final ? state.winnerId : latest.winnerId
@@ -21,10 +21,9 @@ export default function Results({ state, stats, me, opponent, send, pending, err
     ['Time taken', result => time(result.elapsedMs)],
     ['Maximum distance', result => `${Math.round(result.maxProgressPx).toLocaleString()} px`],
     ['Remaining lives', result => result.remainingLives],
-    ['Obstacles placed', result => stats[result.roundNumber]?.placed.size ?? '—'],
-    ['Damage dealt (trap hits)', result => stats[result.roundNumber]?.hits.size ?? '—'],
+    ['Obstacles placed', result => result.obstaclesPlaced ?? '—'],
+    ['Trap hits', result => result.trapHits ?? '—'],
     ['Coins collected', result => result.coins],
-    ['Power-ups collected', () => 'Unavailable'],
   ]
 
   return (

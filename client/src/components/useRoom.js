@@ -1,32 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { PHASE } from '../../../shared/constants.js'
 import { CLIENT_EVENT, SERVER_EVENT } from '../../../shared/events.js'
 import { createGameSocket, request } from '../multiplayer/socket.js'
-
-function ingest(previous, state) {
-  if (state.phase === PHASE.LOBBY || !state.round) return { state, stats: {} }
-
-  const number = state.round.number
-  const stats = previous?.stats ?? {}
-  const observed = stats[number]
-  const lowerId = [...state.activity].reverse().find(item => item.kind === 'round')?.id ?? 0
-  const roundStats = observed ?? { placed: new Set(), hits: new Set(), afterActivityId: lowerId }
-  // The server publishes snapshots throughout a round, including after each accepted placement.
-  // Preserve seen IDs so a removed obstacle still counts towards the round total.
-  const placed = new Set(roundStats.placed)
-  const hits = new Set(roundStats.hits)
-  for (const obstacle of state.round.obstacles) placed.add(obstacle.id)
-  for (const item of state.activity) {
-    if (item.id > roundStats.afterActivityId && item.kind === 'damage' &&
-        item.message === 'The Runner took damage.') hits.add(item.id)
-  }
-  return { state, stats: { ...stats, [number]: { ...roundStats, placed, hits } } }
-}
 
 export function useRoom() {
   const [socket] = useState(createGameSocket)
   const [connection, setConnection] = useState('connecting')
-  const [room, setRoom] = useState(null)
+  const [state, setState] = useState(null)
   const [playerId, setPlayerId] = useState(null)
   const [pending, setPending] = useState(null)
   const [error, setError] = useState('')
@@ -36,7 +15,7 @@ export function useRoom() {
   function clearRoom() {
     membership.current = null
     setPlayerId(null)
-    setRoom(null)
+    setState(null)
   }
 
   useEffect(() => {
@@ -49,10 +28,10 @@ export function useRoom() {
       setPending(null)
       clearRoom()
     }
-    const state = snapshot => {
+    const receiveState = snapshot => {
       const member = membership.current
       if (member?.code === snapshot.code && snapshot.players.some(player => player.id === member.id)) {
-        setRoom(previous => ingest(previous, snapshot))
+        setState(snapshot)
       }
     }
     const closed = ({ message }) => {
@@ -64,14 +43,14 @@ export function useRoom() {
     socket.on('connect', connect)
     socket.on('connect_error', connectError)
     socket.on('disconnect', disconnect)
-    socket.on(SERVER_EVENT.STATE, state)
+    socket.on(SERVER_EVENT.STATE, receiveState)
     socket.on(SERVER_EVENT.ROOM_CLOSED, closed)
     socket.connect()
     return () => {
       socket.off('connect', connect)
       socket.off('connect_error', connectError)
       socket.off('disconnect', disconnect)
-      socket.off(SERVER_EVENT.STATE, state)
+      socket.off(SERVER_EVENT.STATE, receiveState)
       socket.off(SERVER_EVENT.ROOM_CLOSED, closed)
       socket.disconnect()
     }
@@ -89,7 +68,7 @@ export function useRoom() {
       if (event === CLIENT_EVENT.CREATE_ROOM || event === CLIENT_EVENT.JOIN_ROOM) {
         membership.current = { code: response.code, id: response.playerId }
         setPlayerId(response.playerId)
-        setRoom(ingest(null, response.state))
+        setState(response.state)
       }
       if (event === CLIENT_EVENT.LEAVE_ROOM) clearRoom()
       return response
@@ -104,5 +83,5 @@ export function useRoom() {
     }
   }
 
-  return { socket, connection, room, playerId, pending, error, send }
+  return { socket, connection, state, playerId, pending, error, send }
 }

@@ -79,8 +79,8 @@ export default function Landing({ send, connection, pending, error, name, setNam
       <div className="landing-hero">
         <div className="hero-copy">
           <p className="eyebrow"><i /> 2-player competitive platformer</p>
-          <h1>BUILD <span>OR</span><br /><em>BREAK<span>.</span></em></h1>
-          <p className="tagline">Build. Survive. Outplay.</p>
+          <h1 aria-label="TrapForge">Trap<br /><em>Forge</em></h1>
+          <p className="tagline">Build the Danger. Beat the Odds.</p>
           <p className="hero-description">Build your rival’s obstacle course in real time. Then switch sides and race through theirs.</p>
           <div className="hero-actions">
             <a className="arcade-button primary" href="#play" onClick={() => document.getElementById('display-name')?.focus({ preventScroll: true })}>Play <Icon name="arrow" /></a>
@@ -118,7 +118,7 @@ export default function Landing({ send, connection, pending, error, name, setNam
             </article>
           ))}
         </div>
-        <p className="how-details">Swap roles after Round 1. A finish beats a failed run. If both finish, the faster run wins. If neither finishes, the longer run wins. Lives break ties.</p>
+        <p className="how-details">You have three minutes per round. Swap roles after Round 1. A finish beats a failed run. If both finish, the faster run wins. If neither finishes, the greater distance wins. Remaining lives break ties.</p>
         <div className="key-guide"><span><kbd>A</kbd> <kbd>D</kbd> or arrows to move</span><span><kbd>W</kbd> / <kbd>Space</kbd> to jump</span><span><kbd>Shift</kbd> to dash</span></div>
       </section>
     </main>
