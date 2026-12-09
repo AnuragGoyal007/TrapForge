@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { PHASE } from '../../../shared/constants.js'
+import { PHASE, PHYSICS } from '../../../shared/constants.js'
 import { MAP } from '../../../shared/map.js'
 import GameCanvas from './GameCanvas.jsx'
-import { createRunnerSound } from './sound.js'
 import { useRunnerInput } from './useRunnerInput.js'
 import './runner.css'
 
@@ -22,13 +21,11 @@ function Health({ lives }) {
   )
 }
 
-export default function RunnerScreen({ state, socket }) {
+export default function RunnerScreen({ state, socket, audio }) {
   const { round, phase } = state ?? {}
-  const [sound] = useState(createRunnerSound)
-  const [muted, setMuted] = useState(() => localStorage.getItem('trapforge.muted') === 'true')
   const [connected, setConnected] = useState(() => Boolean(socket?.connected))
   const controlling = connected && phase === PHASE.PLAYING && round?.runnerId === socket?.id
-  useRunnerInput(socket, controlling, sound.unlock)
+  useRunnerInput(socket, controlling, audio.unlock)
 
   useEffect(() => {
     if (!socket) return
@@ -42,25 +39,10 @@ export default function RunnerScreen({ state, socket }) {
     }
   }, [socket])
 
-  useEffect(() => {
-    sound.setMuted(muted)
-    localStorage.setItem('trapforge.muted', String(muted))
-  }, [muted, sound])
-
-  useEffect(() => () => sound.close(), [sound])
-
   if (!round) return null
   const { runner, remainingMs } = round
   const progress = Math.floor(runner.progress * 100)
   const cooldown = runner.dashCooldownMs / 1000
-
-  function toggleSound(event) {
-    const nextMuted = !muted
-    sound.setMuted(nextMuted)
-    if (!nextMuted) sound.unlock()
-    setMuted(nextMuted)
-    if (event.detail) event.currentTarget.blur()
-  }
 
   return (
     <section className="tf-runner" aria-label="Runner controls and game">
@@ -69,10 +51,6 @@ export default function RunnerScreen({ state, socket }) {
           <p className="tf-round">Runner <span /> Round {round.number} / 2</p>
           <h1>{MAP.name}</h1>
         </div>
-        <button className="tf-sound" type="button" onClick={toggleSound} aria-pressed={muted}>
-          <span className={muted ? 'tf-audio tf-muted' : 'tf-audio'} aria-hidden="true"><i /><i /><i /></span>
-          {muted ? 'Sound off' : 'Sound on'}
-        </button>
       </header>
 
       <div className="tf-runner-hud">
@@ -88,6 +66,7 @@ export default function RunnerScreen({ state, socket }) {
         <div className="tf-stat">
           <span>Dash</span>
           <strong className={cooldown ? '' : 'tf-dash-ready'}>{cooldown ? `${cooldown.toFixed(1)}s` : 'Ready'}</strong>
+          <div className="tf-dash-meter" aria-hidden="true"><span style={{ transform: `scaleX(${1 - Math.min(1, runner.dashCooldownMs / PHYSICS.dashCooldownMs)})` }} /></div>
         </div>
         <div className={remainingMs <= 20_000 ? 'tf-stat tf-timer tf-urgent' : 'tf-stat tf-timer'}>
           <span>Time left</span>
@@ -96,7 +75,7 @@ export default function RunnerScreen({ state, socket }) {
       </div>
 
       <div className="tf-course">
-        <GameCanvas round={round} sound={sound} />
+        <GameCanvas round={round} sound={audio} />
         {phase === PHASE.COUNTDOWN && (
           <div className="tf-overlay" aria-live="polite">
             <span>{round.number === 2 ? 'Roles switched' : 'Get ready'}</span>
@@ -107,8 +86,10 @@ export default function RunnerScreen({ state, socket }) {
       </div>
 
       <div className="tf-progress">
-        <label htmlFor="tf-runner-progress">Course progress</label>
-        <progress id="tf-runner-progress" value={progress} max={100}>{progress}%</progress>
+        <span>Course progress</span>
+        <div className="tf-progress-track" role="progressbar" aria-label="Course progress" aria-valuenow={progress}>
+          <span style={{ transform: `scaleX(${runner.progress})` }} />
+        </div>
         <strong>{progress}%</strong>
       </div>
 

@@ -8,24 +8,24 @@
   font-family: "Barlow", "Aptos", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   box-sizing: border-box;
-  max-width: 1220px;
+  max-width: min(1220px, max(620px, calc(200svh - 582px)));
   margin-inline: auto;
-  padding: clamp(16px, 2.4vw, 34px);
+  padding: 12px 16px;
   width: 100%;
 }
 .tf-runner * { box-sizing: border-box; }
 .tf-runner-header {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 18px;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 .tf-runner-header h1 {
-  font-size: clamp(32px, 4vw, 64px);
+  font-size: clamp(26px, 3.2vw, 44px);
   line-height: 0.99;
   letter-spacing: -0.055em;
-  margin: 7px 0 0;
+  margin: 4px 0 0;
   font-weight: 800;
 }
 .tf-round {
@@ -39,27 +39,6 @@
   letter-spacing: 0.12em;
 }
 .tf-round span { background: var(--accent); width: 4px; height: 4px; }
-.tf-sound {
-  background: var(--panel);
-  color: #e1f7ff;
-  border: 1px solid var(--frame);
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  white-space: nowrap;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.2;
-  cursor: pointer;
-}
-.tf-sound:hover, .tf-sound:focus-visible { border-color: var(--accent); }
-.tf-audio { height: 12px; align-items: end; display: inline-flex; gap: 2px; }
-.tf-audio i { display: block; width: 2px; background: var(--accent); }
-.tf-audio i:nth-child(1) { height: 55%; }
-.tf-audio i:nth-child(2) { height: 100%; }
-.tf-audio i:nth-child(3) { height: 72%; }
-.tf-muted i { height: 20% !important; background: var(--muted); }
 .tf-runner-hud {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(92px, 1.3fr);
@@ -71,10 +50,10 @@
   align-content: center;
   gap: 5px;
   padding: 9px clamp(6px, 1.4vw, 18px);
-  min-height: 62px;
+  min-height: 56px;
 }
 .tf-stat + .tf-stat { border-left: 1px solid var(--frame); }
-.tf-stat > span, .tf-progress label {
+.tf-stat > span, .tf-progress > span {
   color: var(--muted);
   font: 500 clamp(9px, 1vw, 12px) "Cascadia Mono", Consolas, monospace;
 }
@@ -91,8 +70,9 @@
 .tf-coin-count { color: #ffd18b; display: flex; align-items: center; gap: 7px; }
 .tf-coin-count i { width: 8px; height: 11px; border: 2px solid #ffd18b; border-radius: 2px; }
 .tf-dash-ready { color: var(--accent); }
+.tf-dash-meter { height: 3px; background: #31465d; }
 .tf-timer { background: #172639; text-align: right; }
-.tf-timer strong { font-family: "Cascadia Mono", Consolas, monospace; }
+.tf-timer strong { font-family: "Cascadia Mono", Consolas, monospace; font-size: clamp(20px, 3vw, 34px); }
 .tf-urgent strong { color: #ff9a7e; }
 .tf-course { position: relative; border: 1px solid var(--frame); border-top: 0; }
 .tf-course-canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
@@ -116,26 +96,22 @@
   border: 1px solid var(--frame);
   border-top: 0;
   background: var(--panel);
-  padding: 11px 15px;
+  padding: 8px 12px;
 }
-.tf-progress progress {
-  width: 100%;
-  height: 8px;
-  border: 0;
-  border-radius: 0;
-  appearance: none;
-  background: #293a51;
-  accent-color: var(--accent);
+.tf-progress-track { height: 6px; background: #293a51; }
+.tf-progress-track > span, .tf-dash-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 100ms linear;
 }
-.tf-progress progress::-webkit-progress-bar { background: #293a51; }
-.tf-progress progress::-webkit-progress-value { background: var(--accent); }
-.tf-progress progress::-moz-progress-bar { background: var(--accent); }
 .tf-progress strong { text-align: right; font-size: 13px; color: var(--accent); }
 .tf-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 10px 24px;
-  margin-top: 16px;
+  margin-top: 8px;
   color: var(--muted);
   font-size: 13px;
 }
@@ -151,4 +127,7 @@
   .tf-runner { padding: 12px; }
   .tf-runner-hud { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(68px, 1fr); }
   .tf-stat { min-height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-progress-track > span, .tf-dash-meter > span { transition: none; }
 }

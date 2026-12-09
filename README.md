@@ -17,7 +17,7 @@ To change the backend port in development, set `PORT` and set `TRAPFORGE_API_ORI
 
 1. Connect both laptops to the same network. Start `npm run dev` on one laptop and open the Vite **Network** URL on both. If necessary, allow the Vite port through the host’s firewall for the private network.
 2. Enter a name on each laptop. Create a room on one and join with its six-character code on the other. Choose different roles and select **Ready up**.
-3. As Architect, select a trap and click a marked bay. You start with 100 energy and regenerate two per second up to 100. Traps show a two-second warning before activation. Removal unlocks after five seconds and refunds up to half the purchase cost. The server checks bays against the Runner, existing obstacles, and protected areas. The map retains a traversable route.
+3. As Architect, drag a trap into a marked bay or select it and click a bay. The preview snaps to nearby available bays. Hold the trap near the left or right viewport edge to pan. Press **Escape** or release outside the viewport to cancel. You start with 100 energy and regenerate two per second up to 100. Traps show a two-second warning before activation. Removal unlocks after five seconds and refunds up to half the purchase cost. The server checks placements against the Runner, existing obstacles, and protected areas.
 4. As Runner, use **A/D** or the arrow keys to move, **W/Space** to jump, and **Shift** to dash. You have three lives. Collect coins, use checkpoints, and reach the finish within three minutes. The Architect wins the round if time or lives run out.
 5. Check that both screens show the new trap, energy changes, hits, remaining time, and progress. At intermission, ready up on both laptops. Verify that the roles switch and the new round resets the map.
 6. After Round 2, compare the results on both screens. A finish beats a failed run, then the fastest finish or greatest distance decides. Remaining lives break ties. Equal results produce a draw. Both players can vote for a rematch.
@@ -34,7 +34,7 @@ For a separate Sites frontend, verify the backend’s public `/api/health` endpo
 
 - **Developer A** built the Canvas Runner, movement and collision physics, fixed-timestep simulation, Express and Socket.IO backend, shared maps and protocol, and server tests.
 - **Developer B** built the Architect’s trap tools and world view, room entry and lobby, role and readiness UI, results screens, and visual components.
-- The integrated app uses one socket per browser and routes server snapshots to each role. `RunnerScreen` receives `state` and `socket`. `ArchitectScreen` receives `state`, `send`, `pending`, and `error`. The shared `createGameSocket` and `request` helpers live in `client/src/multiplayer/socket.js`.
+- The integrated app uses one socket per browser and routes server snapshots to each role. `RunnerScreen` receives `state`, `socket`, and the shared `audio` controller. `ArchitectScreen` receives `state`, `send`, `pending`, `error`, and `audio`. The shared `createGameSocket` and `request` helpers live in `client/src/multiplayer/socket.js`.
 
 The current game includes coins and checkpoints. Power-ups and Architect special abilities are outside this build.
 

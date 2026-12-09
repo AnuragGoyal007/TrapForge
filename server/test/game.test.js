@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MAX_ENERGY, OBSTACLES, PHASE, ROLE, STEP_MS } from '../../shared/constants.js'
+import { MAX_ENERGY, OBSTACLES, PHASE, PHYSICS, ROLE, STEP_MS } from '../../shared/constants.js'
 import { EMPTY_INPUT } from '../../shared/contracts.js'
 import { MAP } from '../../shared/map.js'
 import { obstacleState, placedObstacle } from '../src/game/obstacles.js'
@@ -121,7 +121,7 @@ test('Runner input can cross the course, then the new round resets state and tim
   let nextPit = 0
   let jumpTicks = 0
   for (let i = 0; i < 1200 && room.phase === PHASE.PLAYING; i++) {
-    if (first.runner.x >= pits[nextPit] - 70) {
+    if (first.runner.x >= pits[nextPit] - 42) {
       jumpTicks = 40
       nextPit++
     }
@@ -145,6 +145,21 @@ test('Runner input can cross the course, then the new round resets state and tim
   assert.equal(room.results[1].reason, 'time')
   assert.equal(room.results[1].elapsedMs, 180_000)
   assert.equal(room.winnerId, 'bob')
+})
+
+test('normal movement reaches the reduced speed and dash keeps its own speed', () => {
+  const room = newRound()
+  const { round } = room
+  const right = { ...EMPTY_INPUT, right: true }
+  for (let tick = 0; tick < 24; tick++) {
+    inputForRound(round, right)
+    stepRound(room)
+  }
+  assert.equal(round.runner.vx, 264)
+  inputForRound(round, { ...right, dash: true })
+  stepRound(room)
+  assert.equal(round.runner.vx, PHYSICS.dashSpeed)
+  assert.equal(round.runner.dashNumber, 1)
 })
 
 test('match scoring compares the requested metrics in order and handles ties', () => {

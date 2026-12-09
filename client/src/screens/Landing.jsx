@@ -4,7 +4,7 @@ import { CLIENT_EVENT } from '../../../shared/events.js'
 import { Icon, Notice } from '../components/Arcade.jsx'
 
 export const ROLE_COPY = {
-  architect: 'Spend energy to place traps and stop the Runner before they reach the finish.',
+  architect: 'Spend energy to drag traps into marked bays and stop the Runner before the finish.',
   runner: 'Jump and dash through the course. Reach the finish before time or lives run out.',
 }
 

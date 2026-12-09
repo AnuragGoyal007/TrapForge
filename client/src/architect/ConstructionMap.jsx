@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { OBSTACLES } from '../../../shared/constants.js'
 import { MAP } from '../../../shared/map.js'
+import { obstacleBounds } from '../../../shared/obstacleGeometry.js'
+import { obstacleSprites } from '../assets/obstacles/art.js'
 import { Icon } from '../components/Arcade.jsx'
 import { drawRound, drawTerrain } from './courseArt.js'
+import { findPlacement, toWorld } from './placement.js'
 
 const styleBox = ({ x, y, w, h }) => ({
   left: `${x / MAP.width * 100}%`, top: `${y / MAP.height * 100}%`,
@@ -31,16 +35,19 @@ function Overview({ round, occupied, position, navigate }) {
   </div>
 }
 
-export default function ConstructionMap({ round, occupied, selected, describeSlot, place, busy, playing }) {
-  const viewport = useRef(null)
+export default function ConstructionMap({ round, occupied, selected, describeSlot, place, busy, playing, viewport, stage, drag }) {
   const terrain = useRef(null)
   const scene = useRef(null)
+  const motion = useRef(null)
   const [hover, setHover] = useState(null)
   const [focused, setFocused] = useState(null)
   const [position, setPosition] = useState({ left: 0, span: 1 })
 
-  useEffect(() => { drawTerrain(terrain.current.getContext('2d')) }, [])
-  useEffect(() => { drawRound(scene.current.getContext('2d'), round) }, [round])
+  useEffect(() => {
+    motion.current = window.matchMedia('(prefers-reduced-motion: reduce)')
+    drawTerrain(terrain.current.getContext('2d'))
+  }, [])
+  useEffect(() => { drawRound(scene.current.getContext('2d'), round, motion.current.matches) }, [round])
   useEffect(() => {
     const node = viewport.current
     const sync = () => setPosition({ left: node.scrollLeft / node.scrollWidth, span: node.clientWidth / node.scrollWidth })
@@ -49,7 +56,7 @@ export default function ConstructionMap({ round, occupied, selected, describeSlo
     node.addEventListener('scroll', sync, { passive: true })
     sync()
     return () => { resize.disconnect(); node.removeEventListener('scroll', sync) }
-  }, [])
+  }, [viewport])
 
   function jump(fraction) {
     const node = viewport.current
@@ -62,27 +69,19 @@ export default function ConstructionMap({ round, occupied, selected, describeSlo
   }
 
   function movePointer(event) {
-    const button = event.target.closest('[data-slot]')
-    const slotId = button?.dataset.slot
-    if (slotId) {
-      setHover(old => old?.slotId === slotId ? old : { slotId })
-      return
-    }
-    const rect = event.currentTarget.getBoundingClientRect()
-    const x = Math.floor((event.clientX - rect.left) * MAP.width / rect.width / MAP.grid) * MAP.grid
-    const y = Math.floor((event.clientY - rect.top) * MAP.height / rect.height / MAP.grid) * MAP.grid
-    setHover(old => old?.x === x && old?.y === y ? old : { x, y })
+    setHover(toWorld(viewport.current, stage.current, event.clientX, event.clientY))
   }
 
-  const targetId = hover?.slotId ?? (!hover ? focused : null)
-  const hoveredSlot = MAP.slots.find(slot => slot.id === targetId)
-  const preview = hoveredSlot ?? (hover && !hover.slotId ? { ...hover, w: MAP.grid, h: MAP.grid } : null)
-  const message = preview ? describeSlot(hoveredSlot) : null
+  const trap = drag?.type ?? selected
+  const focusedSlot = !drag && !hover && MAP.slots.find(slot => slot.id === focused)
+  const target = focusedSlot ? { slot: focusedSlot, issue: describeSlot(focusedSlot, trap) }
+    : findPlacement(drag ? drag.point : hover, slot => describeSlot(slot, trap), Boolean(drag))
+  const preview = target?.slot ? obstacleBounds(trap, target.slot) : target?.grid
+  const message = target?.issue
 
   return <section className="arcade-panel course-panel" aria-label="Construction map">
-    <Overview round={round} occupied={occupied} position={position} navigate={jump} />
     <div className="construction-bar">
-      <div><Icon name="target" size={17} /><strong>Construction viewport</strong></div>
+      <div><strong>Construction viewport</strong><span className="construction-selection">{OBSTACLES[trap].label} · {OBSTACLES[trap].cost} energy</span></div>
       <div className="pan-actions">
         <button className="arcade-button icon-button" type="button" aria-label="Pan left"
           onClick={() => { viewport.current.scrollLeft -= viewport.current.clientWidth * 0.75 }}><Icon name="left" size={16} /></button>
@@ -92,7 +91,7 @@ export default function ConstructionMap({ round, occupied, selected, describeSlo
       </div>
     </div>
     <div className="stage-viewport" ref={viewport} tabIndex={0} aria-label="Scrollable grid with ten construction bays">
-      <div className="build-stage" style={{ aspectRatio: `${MAP.width} / ${MAP.height}` }}
+      <div className="build-stage" ref={stage} style={{ aspectRatio: `${MAP.width} / ${MAP.height}` }}
         onPointerMove={movePointer} onPointerLeave={() => setHover(null)}>
         <canvas aria-hidden="true" width={MAP.width} height={MAP.height} ref={terrain} />
         <canvas aria-hidden="true" width={MAP.width} height={MAP.height} ref={scene} />
@@ -100,21 +99,24 @@ export default function ConstructionMap({ round, occupied, selected, describeSlo
           const obstacle = occupied.get(slot.id)
           const armed = obstacle?.active
           return <button type="button" key={slot.id} data-slot={slot.id}
-            className={`construction-slot ${obstacle ? armed ? 'occupied' : 'arming' : ''}`}
+            className={`construction-slot ${obstacle ? armed ? 'occupied' : 'arming' : ''} ${drag && !describeSlot(slot, trap) ? 'drop-available' : ''}`}
             style={styleBox(slot)} aria-label={`Place in bay ${index + 1}`}
             aria-disabled={!playing || busy} onFocus={() => setFocused(slot.id)} onBlur={() => setFocused(null)}
             onClick={() => { if (playing && !busy) place(slot.id) }}>
             {obstacle && !armed ? <Icon name="clock" size={18} /> : !obstacle ? String(index + 1).padStart(2, '0') : null}
           </button>
         })}
-        {preview && <div aria-hidden="true" className={`construction-preview ${message ? 'invalid' : 'valid'}`} style={styleBox(preview)}>
-          {hoveredSlot && <Icon name={selected} size={24} />}
+        {preview && <div aria-hidden="true" className={`construction-preview ${message ? 'invalid' : 'valid'}`}
+          data-preview-slot={target.slot?.id} style={styleBox(preview)}>
+          {target.slot && <img src={obstacleSprites[trap]} alt="" draggable="false" />}
         </div>}
       </div>
     </div>
     <div className="map-help" data-valid={Boolean(preview && !message)}>
-      <span>{preview ? message || 'Ready to place in this bay.' : 'Select a trap, then click a marked bay.'}</span>
+      <span>{preview ? message || `Bay ${target.slot.id.slice(4)} · ${drag ? 'Release to place' : 'Click to place'}`
+        : drag ? 'Drop over the course or press Escape to cancel.' : 'Drag a trap to a bay, or select it and click a bay.'}</span>
       <span><i className="runner-dot" /> Runner <i className="warning-dot" /> Arming</span>
     </div>
+    <Overview round={round} occupied={occupied} position={position} navigate={jump} />
   </section>
 }

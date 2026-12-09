@@ -5,6 +5,7 @@ import { createBackdrop, drawScene, VIEW_HEIGHT, VIEW_WIDTH } from './drawScene.
 const cameraFor = x => Math.max(0, Math.min(MAP.width - VIEW_WIDTH, x - VIEW_WIDTH * 0.36))
 const bursts = {
   jump: ['#55e4d6', 8],
+  land: ['#9dd6e6', 7],
   dash: ['#75eeff', 14],
   damage: ['#ff7d71', 20],
   armed: ['#ffc653', 12],
@@ -19,7 +20,7 @@ function burst(particles, type, x, y) {
     particles.push({
       x, y, color, life, maxLife: life, size: 2 + Math.floor(Math.random() * 4),
       vx: Math.cos(angle) * velocity,
-      vy: Math.sin(angle) * velocity - 24,
+      vy: type === 'land' ? -Math.abs(Math.sin(angle)) * velocity * 0.45 : Math.sin(angle) * velocity - 24,
     })
   }
 }
@@ -38,6 +39,7 @@ export default function GameCanvas({ round, sound }) {
     let shown = { ...last.runner }
     let camera = cameraFor(shown.x)
     let particles = []
+    let impactAt = -Infinity
     let previousTime = performance.now()
     let frameId
 
@@ -49,6 +51,7 @@ export default function GameCanvas({ round, sound }) {
       const reduced = motion.matches
       const roundChanged = last.number !== current.number || last.tick > current.tick
       const damaged = !roundChanged && last.runner.damageNumber !== target.damageNumber
+      if (damaged) impactAt = time
       const factor = 1 - Math.exp(-29 * dt)
       shown = {
         ...target,
@@ -60,11 +63,16 @@ export default function GameCanvas({ round, sound }) {
 
       if (roundChanged || reduced) particles = []
       if (last !== current && !roundChanged) {
+        if (!reduced && !damaged && target.grounded && !last.runner.grounded && last.runner.vy > 110) {
+          burst(particles, 'land', target.x + target.w / 2, target.y + target.h)
+        }
         for (const key of ['jump', 'dash', 'damage']) {
           if (last.runner[key + 'Number'] === target[key + 'Number']) continue
           sound.play(key)
           const origin = key === 'damage' ? last.runner : shown
-          if (!reduced) burst(particles, key, origin.x + origin.w / 2, origin.y + origin.h * 0.7)
+          if (!reduced && (key !== 'damage' || Math.abs(target.x - origin.x) < VIEW_WIDTH / 2)) {
+            burst(particles, key, origin.x + origin.w / 2, origin.y + origin.h * 0.7)
+          }
         }
         if (last.runner.coins !== target.coins) sound.play('coin')
         if (last.countdownMs > 0 && current.countdownMs === 0) sound.play('start')
@@ -83,7 +91,8 @@ export default function GameCanvas({ round, sound }) {
         particle.vy += 150 * dt
       }
       particles = particles.filter(particle => particle.life > 0)
-      drawScene(ctx, gradient, { round: current, runner: shown, camera, clock: time, particles, reduced })
+      const damageFeedback = reduced ? 0 : Math.max(0, 1 - (time - impactAt) / 260)
+      drawScene(ctx, gradient, { round: current, runner: shown, camera, clock: time, particles, reduced, damageFeedback })
       last = current
       frameId = requestAnimationFrame(animate)
     }

@@ -61,7 +61,7 @@ async function drive(runner, until = roundEnded) {
   const send = state => {
     if (state.phase !== PHASE.PLAYING || until(state)) return
     const { elapsedMs, runner: avatar } = state.round
-    if (avatar.x >= pits[index] - 88) {
+    if (avatar.x >= pits[index] - 42) {
       index++
       jumpedAt = elapsedMs
     }

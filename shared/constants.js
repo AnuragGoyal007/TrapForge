@@ -36,7 +36,7 @@ export const OBSTACLES = Object.freeze({
 export const PHYSICS = Object.freeze({
   width: 28,
   height: 42,
-  maxSpeed: 330,
+  maxSpeed: 264,
   acceleration: 2700,
   braking: 3100,
   gravity: 1740,

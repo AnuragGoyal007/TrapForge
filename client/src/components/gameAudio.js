@@ -5,15 +5,21 @@ const tones = {
   coin: [[620, 860, 0.10, 'sine'], [920, 1120, 0.13, 'sine']],
   armed: [[150, 190, 0.10, 'triangle'], [200, 250, 0.14, 'triangle']],
   start: [[370, 522, 0.11, 'triangle'], [520, 780, 0.22, 'triangle']],
+  place: [[280, 174, 0.11, 'triangle'], [500, 248, 0.08, 'square']],
+  victory: [[392, 440, 0.14, 'triangle'], [523, 587, 0.18, 'triangle'], [659, 784, 0.34, 'triangle']],
 }
 
-export function createRunnerSound() {
+export function createGameAudio() {
   let context
   let muted = false
+  let volume = 0.65
 
   return {
     setMuted(value) {
       muted = value
+    },
+    setVolume(value) {
+      volume = value
     },
     unlock() {
       if (muted || !window.AudioContext) return
@@ -21,7 +27,7 @@ export function createRunnerSound() {
       if (context.state === 'suspended') void context.resume().catch(() => {})
     },
     play(name) {
-      if (muted || context?.state !== 'running') return
+      if (muted || volume === 0 || context?.state !== 'running') return
       let at = context.currentTime
       for (const [from, to, duration, type] of tones[name]) {
         const oscillator = context.createOscillator()
@@ -30,7 +36,7 @@ export function createRunnerSound() {
         oscillator.frequency.setValueAtTime(from, at)
         oscillator.frequency.exponentialRampToValueAtTime(to, at + duration)
         gain.gain.setValueAtTime(0.0001, at)
-        gain.gain.exponentialRampToValueAtTime(0.06, at + 0.018)
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, 0.08 * volume), at + 0.018)
         gain.gain.exponentialRampToValueAtTime(0.0001, at + duration)
         oscillator.connect(gain).connect(context.destination)
         oscillator.start(at)

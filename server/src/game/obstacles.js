@@ -1,5 +1,6 @@
 import { ACTIVATION_MS, OBSTACLES, REMOVE_AFTER_MS, TICK_RATE } from '../../../shared/constants.js'
 import { MAP } from '../../../shared/map.js'
+import { FALL_CYCLE_MS, obstacleBounds } from '../../../shared/obstacleGeometry.js'
 import { overlap } from '../physics/geometry.js'
 
 const byId = new Map(MAP.slots.map(slot => [slot.id, slot]))
@@ -35,29 +36,12 @@ export function obstacleState(obstacle, elapsedMs) {
   const age = Math.max(0, elapsedMs - activatesAtMs)
   const active = elapsedMs >= activatesAtMs
   const broken = breakAtMs !== null && elapsedMs >= breakAtMs
-  const cycle = (age % 2400) / 2400
-  const lift = (1 - Math.cos(cycle * Math.PI * 2)) / 2
-  const fall = age % 2600
-  const fallOffset = fall < 650 ? 0 :
-    fall < 970 ? 62 * ((fall - 650) / 320) ** 2 :
-      fall < 1600 ? 62 : 62 * (1 - (fall - 1600) / 1000)
-
-  const localBounds = {
-    spikes: [0, 70, 64, 26],
-    movingPlatform: [0, 36 + lift * 44, 64, 14],
-    laser: [23, 10, 18, 86],
-    fallingBlock: [9, fallOffset, 46, 32],
-    slowZone: [0, 0, 64, 96],
-    saw: [8, 27, 48, 48],
-    fakePlatform: [0, 40, 64, 14],
-    gravityZone: [0, 0, 64, 96],
-  }
-  const [x, y, w, h] = localBounds[type]
+  const fall = age % FALL_CYCLE_MS
   const laserLive = age % 2200 < 1600
   const blockDanger = fall >= 650 && fall < 1600
   return {
     id, type, slotId, placedAtMs, activatesAtMs, removableAtMs, active, broken,
-    bounds: { x: x + slot.x, y: y + slot.y, w, h },
+    bounds: obstacleBounds(type, slot, age),
     solid: active && (type === 'movingPlatform' || (type === 'fakePlatform' && !broken)),
     hazard: active && (type === 'spikes' || type === 'saw' ||
       (type === 'laser' && laserLive) || (type === 'fallingBlock' && blockDanger)),

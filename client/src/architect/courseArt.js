@@ -1,11 +1,11 @@
-import { OBSTACLES } from '../../../shared/constants.js'
+import { drawObstacle } from '../assets/obstacles/art.js'
 import { MAP } from '../../../shared/map.js'
 
 export function drawTerrain(ctx) {
   const { width, height, grid, platforms, protectedAreas } = MAP
   const sky = ctx.createLinearGradient(0, 0, 0, height)
-  sky.addColorStop(0, '#110e22')
-  sky.addColorStop(1, '#1e1a36')
+  sky.addColorStop(0, '#101827')
+  sky.addColorStop(1, '#20243b')
   ctx.fillStyle = sky
   ctx.fillRect(0, 0, width, height)
 
@@ -46,71 +46,7 @@ export function drawTerrain(ctx) {
   }
 }
 
-function drawObstacle(ctx, obstacle, elapsedMs) {
-  const { type, bounds: { x, y, w, h }, hazard } = obstacle
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.fillStyle = OBSTACLES[type].color
-  ctx.strokeStyle = ctx.fillStyle
-  ctx.lineWidth = 2
-
-  switch (type) {
-    case 'spikes':
-      ctx.beginPath()
-      for (let i = 0; i < 4; i++) {
-        ctx.moveTo(i * w / 4, h)
-        ctx.lineTo((i + 0.5) * w / 4, 0)
-        ctx.lineTo((i + 1) * w / 4, h)
-      }
-      ctx.fill()
-      break
-    case 'laser':
-      ctx.globalAlpha = hazard ? 1 : 0.35
-      ctx.fillRect(0, 0, w, 8)
-      ctx.fillRect(0, h - 8, w, 8)
-      ctx.fillRect(w / 2 - 3, 8, 6, h - 16)
-      break
-    case 'saw':
-      ctx.translate(w / 2, h / 2)
-      ctx.rotate(elapsedMs / 200)
-      ctx.beginPath()
-      for (let i = 0; i < 24; i++) {
-        const angle = i * Math.PI / 12
-        const radius = i % 2 ? w * 0.37 : w / 2
-        ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius)
-      }
-      ctx.fill()
-      ctx.fillStyle = '#21162c'
-      ctx.fillRect(-5, -5, 10, 10)
-      break
-    case 'slowZone':
-    case 'gravityZone':
-      ctx.globalAlpha = 0.25
-      ctx.fillRect(0, 0, w, h)
-      ctx.globalAlpha = 1
-      ctx.strokeRect(1, 1, w - 2, h - 2)
-      for (let i = 14; i < h - 4; i += 20) {
-        const direction = type === 'gravityZone' ? 4 : -4
-        ctx.beginPath()
-        ctx.moveTo(w / 2 - 9, i + direction)
-        ctx.lineTo(w / 2, i - direction)
-        ctx.lineTo(w / 2 + 9, i + direction)
-        ctx.stroke()
-      }
-      break
-    case 'fakePlatform':
-      ctx.setLineDash([8, 4])
-      ctx.strokeRect(1, 1, w - 2, h - 2)
-      break
-    default:
-      ctx.fillRect(0, 0, w, h)
-      ctx.fillStyle = type === 'fallingBlock' ? '#542737' : '#135975'
-      ctx.fillRect(4, 4, w - 8, h - 8)
-  }
-  ctx.restore()
-}
-
-export function drawRound(ctx, round) {
+export function drawRound(ctx, round, reducedMotion) {
   ctx.clearRect(0, 0, MAP.width, MAP.height)
   const collected = new Set(round.collectedCoinIds)
   for (const { id, x, y } of MAP.coins) {
@@ -124,7 +60,7 @@ export function drawRound(ctx, round) {
     ctx.fill()
   }
   for (const obstacle of round.obstacles) {
-    if (obstacle.active && !obstacle.broken) drawObstacle(ctx, obstacle, round.elapsedMs)
+    drawObstacle(ctx, obstacle, round.elapsedMs, reducedMotion)
   }
 
   const { x, y, w, h, facing, invulnerableMs } = round.runner

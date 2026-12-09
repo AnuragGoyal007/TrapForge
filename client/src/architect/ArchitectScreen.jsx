@@ -1,11 +1,14 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ENERGY_REGEN_PER_SECOND, MAX_ENERGY, MAX_LIVES, OBSTACLES, PHASE, REFUND_FRACTION,
 } from '../../../shared/constants.js'
 import { CLIENT_EVENT } from '../../../shared/events.js'
 import { MAP } from '../../../shared/map.js'
 import { clockText, Icon, Meter, Notice } from '../components/Arcade.jsx'
+import { obstacleSprites } from '../assets/obstacles/art.js'
 import ConstructionMap from './ConstructionMap.jsx'
+import { findPlacement } from './placement.js'
+import { useObstacleDrag } from './useObstacleDrag.js'
 
 const descriptions = {
   spikes: 'Floor spikes punish low jumps.',
@@ -21,16 +24,16 @@ const descriptions = {
 const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 const seconds = ms => `${(Math.ceil(ms / 100) / 10).toFixed(1)}s`
 
-function TrapLibrary({ selected, onSelect, energy, playing }) {
+function TrapLibrary({ selected, onSelect, energy, playing, bind }) {
   return <section className="arcade-panel trap-library">
     <div className="section-title"><Icon name="architect" size={18} /><h2>Trap library</h2></div>
     <div className="trap-list">
       {Object.entries(OBSTACLES).map(([type, { label, cost, color }]) => {
         const available = energy >= cost
         return <button type="button" key={type} className="trap-card"
-          aria-pressed={selected === type} onClick={() => onSelect(type)}
+          data-trap={type} aria-pressed={selected === type} onClick={() => onSelect(type)} {...bind(type)}
           style={{ '--trap-color': color }}>
-          <span className="trap-icon"><Icon name={type} size={21} /></span>
+          <span className="trap-icon"><img src={obstacleSprites[type]} alt="" draggable="false" /></span>
           <span className="trap-details"><strong>{label}</strong><span>{descriptions[type]}</span></span>
           <span className="trap-price"><b><Icon name="bolt" size={12} />{cost}</b>
             <small className={available && playing ? 'available' : ''}>{!playing ? 'Stand by' : available ? 'Available' : 'Low energy'}</small>
@@ -75,9 +78,11 @@ function Activity({ items }) {
   </section>
 }
 
-export default function ArchitectScreen({ state, send, pending, error }) {
+export default function ArchitectScreen({ state, send, pending, error, audio }) {
   const [selected, setSelected] = useState('spikes')
-  const [feedback, setFeedback] = useState('')
+  const [feedback, setFeedback] = useState(null)
+  const viewport = useRef(null)
+  const stage = useRef(null)
   const round = state.round
   const playing = state.phase === PHASE.PLAYING
   const { runner } = round
@@ -87,31 +92,48 @@ export default function ArchitectScreen({ state, send, pending, error }) {
   const progress = Math.floor(runner.progress * 100)
   const runnerName = state.players.find(player => player.id === round.runnerId)?.name ?? 'Runner'
 
-  function describeSlot(slot) {
+  function describeSlot(slot, type = selected) {
     if (!slot) return 'Traps can only be placed in marked bays.'
     if (!playing) return 'Construction opens when the countdown ends.'
+    if (pending) return 'Waiting for the server.'
     if (occupied.has(slot.id)) return 'This bay is occupied.'
     if (overlaps(slot, runner)) return 'The Runner is in this bay.'
-    if (round.energy < OBSTACLES[selected].cost) return 'You need more construction energy.'
+    const cost = OBSTACLES[type].cost
+    if (round.energy < cost) return `Insufficient energy. This trap costs ${cost}.`
     return ''
   }
 
-  async function place(slotId) {
-    setFeedback('')
-    const response = await send(CLIENT_EVENT.PLACE_OBSTACLE, { type: selected, slotId })
-    if (response) setFeedback(`${OBSTACLES[selected].label} placed in ${slotId.replace('bay-', 'bay ')}.`)
+  function reject(message) {
+    setFeedback({ message, tone: 'error' })
+  }
+
+  async function place(slotId, type = selected) {
+    const issue = describeSlot(MAP.slots.find(slot => slot.id === slotId), type)
+    if (issue) return reject(issue)
+    setFeedback(null)
+    const response = await send(CLIENT_EVENT.PLACE_OBSTACLE, { type, slotId })
+    if (response) {
+      audio?.play('place')
+      setFeedback({ message: `${OBSTACLES[type].label} arming in ${slotId.replace('bay-', 'bay ')}.`, tone: 'success' })
+    }
   }
 
   async function remove(id) {
-    setFeedback('')
+    setFeedback(null)
     const response = await send(CLIENT_EVENT.REMOVE_OBSTACLE, { id })
-    if (response) setFeedback(`Obstacle removed. ${response.refund} energy refunded.`)
+    if (response) setFeedback({ message: `Obstacle removed. ${response.refund} energy refunded.`, tone: 'success' })
   }
+
+  const { drag, bind } = useObstacleDrag(viewport, stage, setSelected, (point, type) => {
+    const target = findPlacement(point, slot => describeSlot(slot, type))
+    if (target.issue) reject(target.issue)
+    else void place(target.slot.id, type)
+  })
 
   return <main className="page-width architect-view">
     <header className="view-heading">
       <div><p className="eyebrow"><i /> Architect <span className="eyebrow-divider" /> Round {round.number} / 2</p>
-        <h1>{MAP.name}</h1><p>Place traps ahead of {runnerName} to hold the course.</p></div>
+        <h1>{MAP.name}</h1><p>Build ahead of {runnerName}.</p></div>
       <div className="architect-timer" data-urgent={round.remainingMs <= 20_000}>
         <Icon name="clock" size={21} /><div><span className="micro-label">Time left</span><strong>{clockText(round.remainingMs)}</strong></div>
       </div>
@@ -137,15 +159,19 @@ export default function ArchitectScreen({ state, send, pending, error }) {
     </div>}
     <div className="architect-layout">
       <div className="architect-main">
-        <ConstructionMap round={round} occupied={occupied} selected={selected} busy={Boolean(pending)}
+        <ConstructionMap round={round} occupied={occupied} selected={selected} busy={Boolean(pending)} viewport={viewport} stage={stage} drag={drag}
           describeSlot={describeSlot} place={place} playing={playing} />
-        <Notice message={error || feedback} tone={error ? 'error' : 'success'} />
+        <Notice message={error || feedback?.message} tone={error ? 'error' : feedback?.tone} />
         <ObstacleList round={round} canBuild={playing} busy={Boolean(pending)} remove={remove} />
       </div>
       <aside className="architect-side">
-        <TrapLibrary selected={selected} onSelect={setSelected} energy={round.energy} playing={playing} />
+        <TrapLibrary selected={selected} onSelect={setSelected} energy={round.energy} playing={playing} bind={bind} />
         <Activity items={state.activity} />
       </aside>
     </div>
+    {drag && !drag.point && <div aria-hidden="true" className="trap-drag-ghost"
+      style={{ transform: `translate3d(${drag.x + 12}px, ${drag.y + 12}px, 0)` }}>
+      <img src={obstacleSprites[drag.type]} alt="" />{OBSTACLES[drag.type].label}
+    </div>}
   </main>
 }
