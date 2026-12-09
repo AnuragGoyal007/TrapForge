@@ -8,10 +8,12 @@ TrapForge is the repository for a two-player browser platformer. The Architect p
 
 1. Install Node.js 22.12 or newer.
 2. Run `npm ci` from the repository root.
-3. Run `npm test` to verify the game rules and a full match through two Socket.IO clients.
-4. Run `npm run dev:server` to start the server on port 3001. The health endpoint is `/api/health`.
+3. Run `npm test` to verify the game rules and multiplayer flow independently of the frontend. To run just the Socket.IO test clients, use `node --test server/test/socket.test.js`.
+4. Run `npm run dev:server` to start the server on `0.0.0.0:3000`. The health endpoint is `/api/health`.
 
-`npm run dev` starts Vite and the game server together. Open the Vite URL on two browsers or laptops. On the same LAN, both laptops should use the host's LAN address and Vite port. The Vite proxy forwards Socket.IO and API requests to the same server. If the backend port changes, set `PORT` on the server and `TRAPFORGE_API_ORIGIN` on Vite. For separate production origins, set `VITE_GAME_SERVER_URL` on the client and comma-separated `CLIENT_ORIGIN` values on the game server. With a client build in `client/dist`, the server also serves those files.
+`npm run dev` starts Vite and the game server together. On the same LAN, both laptops can open the host's LAN address and Vite port. The Vite proxy forwards same-origin Socket.IO and API requests to the game server. If the backend port changes, set `PORT` on the server and `TRAPFORGE_API_ORIGIN` on Vite to match.
+
+If each laptop runs its own Vite server and connects directly to the shared backend, set `VITE_GAME_SERVER_URL` to the host's LAN address and backend port. On the game server, set `CLIENT_ORIGIN` to the comma-separated page origins shown in the two browsers, for example `http://localhost:5173,http://192.168.1.42:5173`. Use the same setting for separate production origins. Build the frontend with `npm run build -w @trapforge/client`. The game server serves the build in `client/dist` when available.
 
 The current checkout contains Developer A's server, protocol, map, and Runner screen. Developer B owns the landing page, lobby, Architect view, results screens, and React app entry point. Developer A is the point of contact for changes to the initial root configuration or `client/src/multiplayer/`; coordinate changes to the contract before either side updates it.
 
@@ -23,7 +25,7 @@ The minimal Vite entry point renders `GameShell`. The parent app can pass `<Game
 
 The Runner component is also available directly as `<RunnerScreen state={state} socket={socket} />` from `client/src/runner/index.js`. It handles input, sound, HUD, camera, and rendering. The Architect component uses the same props and submits construction commands through `request`. The parent owns the lobby, screen changes, match results, and notices.
 
-Use the names exported by `shared/events.js`. Commands return an acknowledgement with `ok: true` or `ok: false, error: { code, message }`. The `request` helper rejects failed or timed-out commands.
+Use the names exported by `shared/events.js` and the payload types in `shared/contracts.js`. Commands return an acknowledgement with `ok: true` or `ok: false, error: { code, message }`. Check `ERROR_CODE` for stable error codes and display the server message where appropriate. The `request` helper rejects failed or timed-out commands. Coordinate any changes to event names, payloads, or acknowledgements with Developer B.
 
 | Command | Payload | Successful result |
 | --- | --- | --- |

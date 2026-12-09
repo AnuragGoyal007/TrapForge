@@ -1,12 +1,53 @@
 import { ROLE, ROOM_CODE_ALPHABET } from './constants.js'
 
+/** @typedef {'architect'|'runner'} Role */
+/** @typedef {keyof typeof import('./constants.js').OBSTACLES} ObstacleType */
+/** @typedef {keyof typeof import('./events.js').ERROR_CODE} ErrorCode */
 /** @typedef {{left:boolean, right:boolean, jump:boolean, dash:boolean}} RunnerInput */
+/** @typedef {{id:string, name:string, role:Role|null, ready:boolean, rematch:boolean}} PlayerState */
+/** @typedef {{playerId:string, code:string, state:RoomSnapshot}} RoomEntry */
+/**
+ * @template [Payload=object]
+ * @typedef {({ok:true} & Payload) | {ok:false, error:{code:ErrorCode, message:string}}} Acknowledgement
+ */
+/**
+ * @typedef {{
+ *   'room:create': {name:string},
+ *   'room:join': {name:string, code:string},
+ *   'room:leave': Record<string, never>,
+ *   'lobby:role': {role:Role},
+ *   'lobby:ready': {ready:boolean},
+ *   'match:rematch': Record<string, never>,
+ *   'runner:input': RunnerInput,
+ *   'architect:place': {type:ObstacleType, slotId:string},
+ *   'architect:remove': {id:string}
+ * }} ClientPayloads
+ */
+/**
+ * @typedef {{
+ *   'room:create': Acknowledgement<RoomEntry>,
+ *   'room:join': Acknowledgement<RoomEntry>,
+ *   'room:leave': Acknowledgement,
+ *   'lobby:role': Acknowledgement,
+ *   'lobby:ready': Acknowledgement,
+ *   'match:rematch': Acknowledgement,
+ *   'runner:input': Acknowledgement,
+ *   'architect:place': Acknowledgement<{id:string}>,
+ *   'architect:remove': Acknowledgement<{refund:number}>
+ * }} ClientAcknowledgements
+ */
+/**
+ * @typedef {{
+ *   'game:state': RoomSnapshot,
+ *   'room:closed': {reason:'idle', message:string}
+ * }} ServerPayloads
+ */
 /** @typedef {{x:number,y:number,w:number,h:number}} Rect */
 /**
  * @typedef {Object} Obstacle
  * @property {string} id
  * @property {string} slotId
- * @property {string} type
+ * @property {ObstacleType} type
  * @property {number} placedAtMs
  * @property {number} activatesAtMs
  * @property {number} removableAtMs
@@ -52,7 +93,7 @@ import { ROLE, ROOM_CODE_ALPHABET } from './constants.js'
  * @typedef {Object} RoomSnapshot
  * @property {string} code
  * @property {'lobby'|'countdown'|'playing'|'intermission'|'results'} phase
- * @property {{id:string, name:string, role:'architect'|'runner'|null, ready:boolean, rematch:boolean}[]} players
+ * @property {PlayerState[]} players
  * @property {RoundSnapshot|null} round
  * @property {RoundResult[]} roundResults
  * @property {string|null} winnerId

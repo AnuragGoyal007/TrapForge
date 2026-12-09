@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto'
 import { PHASE, ROLE, ROOM_CODE_ALPHABET } from '../../../shared/constants.js'
+import { ERROR_CODE } from '../../../shared/events.js'
 import { isRole, normalizeName, normalizeRoomCode } from '../../../shared/contracts.js'
 import { addActivity, roundSnapshot, startRound } from '../game/round.js'
 
@@ -58,9 +59,9 @@ export function createRegistry() {
   }
 
   function create(socket, payload) {
-    if (socket.data.roomCode) return failure('ALREADY_IN_ROOM', 'Leave your current room first.')
+    if (socket.data.roomCode) return failure(ERROR_CODE.ALREADY_IN_ROOM, 'Leave your current room first.')
     const name = normalizeName(payload?.name)
-    if (!name) return failure('INVALID_NAME', 'Enter a display name of 1–20 characters.')
+    if (!name) return failure(ERROR_CODE.INVALID_NAME, 'Enter a display name of 1–20 characters.')
     const code = codeForRoom(rooms)
     const room = {
       code, phase: PHASE.LOBBY, players: new Map(), round: null, results: [],
@@ -71,15 +72,15 @@ export function createRegistry() {
   }
 
   function join(socket, payload) {
-    if (socket.data.roomCode) return failure('ALREADY_IN_ROOM', 'Leave your current room first.')
+    if (socket.data.roomCode) return failure(ERROR_CODE.ALREADY_IN_ROOM, 'Leave your current room first.')
     const name = normalizeName(payload?.name)
-    if (!name) return failure('INVALID_NAME', 'Enter a display name of 1–20 characters.')
+    if (!name) return failure(ERROR_CODE.INVALID_NAME, 'Enter a display name of 1–20 characters.')
     const code = normalizeRoomCode(payload?.code)
-    if (!code) return failure('INVALID_CODE', 'Enter a valid six-character room code.')
+    if (!code) return failure(ERROR_CODE.INVALID_CODE, 'Enter a valid six-character room code.')
     const room = rooms.get(code)
-    if (!room) return failure('NOT_FOUND', 'That room does not exist.')
+    if (!room) return failure(ERROR_CODE.NOT_FOUND, 'That room does not exist.')
     if (room.players.size >= 2 || room.phase !== PHASE.LOBBY) {
-      return failure('ROOM_FULL', 'That room is full.')
+      return failure(ERROR_CODE.ROOM_FULL, 'That room is full.')
     }
     return addPlayer(socket, room, name)
   }
@@ -107,11 +108,11 @@ export function createRegistry() {
 }
 
 export function selectRole(room, player, payload) {
-  if (room.phase !== PHASE.LOBBY) return failure('WRONG_PHASE', 'Roles are locked for this match.')
+  if (room.phase !== PHASE.LOBBY) return failure(ERROR_CODE.WRONG_PHASE, 'Roles are locked for this match.')
   const role = payload?.role
-  if (!isRole(role)) return failure('INVALID_ROLE', 'Choose Architect or Runner.')
+  if (!isRole(role)) return failure(ERROR_CODE.INVALID_ROLE, 'Choose Architect or Runner.')
   if ([...room.players.values()].some(other => other.id !== player.id && other.role === role)) {
-    return failure('ROLE_TAKEN', 'The other player already selected that role.')
+    return failure(ERROR_CODE.ROLE_TAKEN, 'The other player already selected that role.')
   }
   if (player.role !== role) {
     player.role = role
@@ -123,10 +124,10 @@ export function selectRole(room, player, payload) {
 
 export function setReady(room, player, payload) {
   if (room.phase !== PHASE.LOBBY && room.phase !== PHASE.INTERMISSION) {
-    return failure('WRONG_PHASE', 'Readiness is closed during the round.')
+    return failure(ERROR_CODE.WRONG_PHASE, 'Readiness is closed during the round.')
   }
-  if (!player.role) return failure('ROLE_REQUIRED', 'Select a role before marking ready.')
-  if (typeof payload?.ready !== 'boolean') return failure('INVALID_READY', 'Send a readiness status.')
+  if (!player.role) return failure(ERROR_CODE.ROLE_REQUIRED, 'Select a role before marking ready.')
+  if (typeof payload?.ready !== 'boolean') return failure(ERROR_CODE.INVALID_READY, 'Send a readiness status.')
   player.ready = payload.ready
   if (room.players.size === 2 && [...room.players.values()].every(other => other.role && other.ready)) {
     startRound(room)
@@ -135,7 +136,7 @@ export function setReady(room, player, payload) {
 }
 
 export function rematch(room, player) {
-  if (room.phase !== PHASE.RESULTS) return failure('WRONG_PHASE', 'Finish the match first.')
+  if (room.phase !== PHASE.RESULTS) return failure(ERROR_CODE.WRONG_PHASE, 'Finish the match first.')
   player.rematch = true
   if (room.players.size === 2 && [...room.players.values()].every(other => other.rematch)) {
     resetMatch(room)

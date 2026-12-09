@@ -8,6 +8,7 @@ export const PHASE = Object.freeze({
 })
 
 export const TICK_RATE = 60
+export const DEFAULT_SERVER_PORT = 3000
 export const STEP_MS = 1000 / TICK_RATE
 export const SNAPSHOT_INTERVAL_TICKS = 3
 export const ROUND_MS = 180_000

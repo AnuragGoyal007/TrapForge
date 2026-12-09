@@ -2,10 +2,20 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import test from 'node:test'
 import { io } from 'socket.io-client'
-import { CLIENT_EVENT as C, SERVER_EVENT as S } from '../../shared/events.js'
+import { CLIENT_EVENT as C, ERROR_CODE as E, SERVER_EVENT as S } from '../../shared/events.js'
 import { EMPTY_INPUT } from '../../shared/contracts.js'
-import { PHASE, ROLE } from '../../shared/constants.js'
+import { MAX_ENERGY, OBSTACLES, PHASE, ROLE } from '../../shared/constants.js'
+import { MAP } from '../../shared/map.js'
 import { createGameServer } from '../src/index.js'
+
+async function startServer(t, options) {
+  const server = createGameServer(options)
+  t.after(() => server.close())
+  const listening = once(server.http, 'listening')
+  server.http.listen(0, '127.0.0.1')
+  await listening
+  return `http://127.0.0.1:${server.http.address().port}`
+}
 
 function peer(url) {
   const socket = io(url, { forceNew: true, transports: ['websocket'], autoConnect: false })
@@ -41,12 +51,15 @@ function peer(url) {
   }
 }
 
-async function drive(runner) {
-  const pits = [672, 1472, 2528]
+const roundEnded = state => [PHASE.INTERMISSION, PHASE.RESULTS].includes(state.phase)
+
+async function drive(runner, until = roundEnded) {
+  const start = await runner.stateWhen(state => state.phase === PHASE.PLAYING)
+  const pits = [672, 1472, 2528].filter(edge => edge > start.round.runner.x)
   let index = 0
   let jumpedAt = -Infinity
   const send = state => {
-    if (state.phase !== PHASE.PLAYING) return
+    if (state.phase !== PHASE.PLAYING || until(state)) return
     const { elapsedMs, runner: avatar } = state.round
     if (avatar.x >= pits[index] - 88) {
       index++
@@ -56,21 +69,16 @@ async function drive(runner) {
   }
   runner.socket.on(S.STATE, send)
   try {
-    const start = await runner.stateWhen(state => state.phase === PHASE.PLAYING)
     send(start)
-    return await runner.stateWhen(state => [PHASE.INTERMISSION, PHASE.RESULTS].includes(state.phase), 20_000)
+    return await runner.stateWhen(until, 20_000)
   } finally {
     runner.socket.off(S.STATE, send)
+    runner.socket.emit(C.RUNNER_INPUT, EMPTY_INPUT)
   }
 }
 
 test('two Socket.IO clients play both rounds, rematch, and clean up on disconnect', { timeout: 45_000 }, async t => {
-  const server = createGameServer()
-  t.after(() => server.close())
-  const listening = once(server.http, 'listening')
-  server.http.listen(0, '127.0.0.1')
-  await listening
-  const url = `http://127.0.0.1:${server.http.address().port}`
+  const url = await startServer(t)
   const [architect, runner, outsider] = Array.from({ length: 3 }, () => peer(url))
   t.after(() => [architect, runner, outsider].forEach(player => player.socket.disconnect()))
   await Promise.all([architect.connect(), runner.connect(), outsider.connect()])
@@ -135,4 +143,70 @@ test('two Socket.IO clients play both rounds, rematch, and clean up on disconnec
   assert.match(alone.activity.at(-1).message, /left/)
   assert.ok((await architect.send(C.LEAVE_ROOM)).ok)
   assert.equal((await outsider.send(C.JOIN_ROOM, { name: 'Third', code: created.code })).error.code, 'NOT_FOUND')
+})
+
+test('both peers see construction costs, a warning, and checkpoint respawn after the trap activates', { timeout: 20_000 }, async t => {
+  const url = await startServer(t)
+  const architect = peer(url)
+  const runner = peer(url)
+  t.after(() => [architect, runner].forEach(player => player.socket.disconnect()))
+  await Promise.all([architect.connect(), runner.connect()])
+  const room = await architect.send(C.CREATE_ROOM, { name: 'Arc' })
+  assert.ok(room.ok)
+  assert.ok((await runner.send(C.JOIN_ROOM, { name: 'Flux', code: room.code })).ok)
+  assert.ok((await architect.send(C.SELECT_ROLE, { role: ROLE.ARCHITECT })).ok)
+  assert.ok((await runner.send(C.SELECT_ROLE, { role: ROLE.RUNNER })).ok)
+  assert.ok((await architect.send(C.SET_READY, { ready: true })).ok)
+  assert.ok((await runner.send(C.SET_READY, { ready: true })).ok)
+
+  const playing = await runner.stateWhen(state => state.phase === PHASE.PLAYING)
+  assert.equal(playing.round.energy, MAX_ENERGY)
+  const lastBays = MAP.slots.slice(-3)
+  const types = ['gravityZone', 'gravityZone', 'laser']
+  for (const [i, slot] of lastBays.entries()) {
+    assert.ok((await architect.send(C.PLACE_OBSTACLE, { type: types[i], slotId: slot.id })).ok)
+  }
+  const budget = await runner.stateWhen(state => state.round.obstacles.length === 3)
+  const totalCost = types.reduce((sum, type) => sum + OBSTACLES[type].cost, 0)
+  assert.ok(budget.round.energy < MAX_ENERGY - totalCost + 2)
+  const spikeSlot = MAP.slots[3]
+  const insufficient = await architect.send(C.PLACE_OBSTACLE, { type: 'saw', slotId: spikeSlot.id })
+  assert.equal(insufficient.error.code, E.INVALID_PLACEMENT)
+  assert.match(insufficient.error.message, /energy/)
+  assert.equal((await architect.send(C.PLACE_OBSTACLE, { type: 'spikes', slotId: 'no-such-slot' })).error.code, E.INVALID_PLACEMENT)
+
+  const nearSlot = await drive(runner, state => state.round.runner.x >= spikeSlot.x - 100)
+  assert.ok(nearSlot.round.runner.x > playing.round.runner.x)
+  assert.equal(nearSlot.round.runner.checkpoint, 1)
+  const trap = await architect.send(C.PLACE_OBSTACLE, { type: 'spikes', slotId: spikeSlot.id })
+  assert.ok(trap.ok)
+  const warningFor = state => state.round.obstacles.find(item => item.id === trap.id)
+  const warnings = await Promise.all([architect.stateWhen(warningFor), runner.stateWhen(warningFor)])
+  assert.deepEqual(warningFor(warnings[0]), warningFor(warnings[1]))
+  assert.equal(warningFor(warnings[0]).active, false)
+
+  const onTrap = await drive(runner, state => state.round.runner.x >= spikeSlot.x + 4)
+  assert.equal(warningFor(onTrap).active, false)
+  assert.equal(onTrap.round.runner.lives, 3)
+  const damaged = state => state.round.runner.lives === 2
+  const [architectView, runnerView] = await Promise.all([architect.stateWhen(damaged), runner.stateWhen(damaged)])
+  for (const view of [architectView, runnerView]) {
+    assert.equal(warningFor(view).active, true)
+    assert.equal(view.round.runner.x, MAP.checkpoints[0])
+    assert.equal(view.round.runner.checkpoint, 1)
+    assert.ok(view.round.runner.invulnerableMs > 0)
+  }
+})
+
+test('Socket.IO polling CORS allows configured laptop origins', async t => {
+  const origins = ['http://localhost:5173', 'http://192.168.1.42:5173']
+  const url = await startServer(t, { clientOrigin: origins.join(', ') })
+  for (const origin of [...origins, 'http://example.invalid']) {
+    const response = await fetch(`${url}/socket.io/?EIO=4&transport=polling`, {
+      method: 'OPTIONS',
+      headers: { Origin: origin, 'Access-Control-Request-Method': 'GET' },
+    })
+    assert.equal(response.headers.get('access-control-allow-origin'), origins.includes(origin) ? origin : null)
+    await response.body?.cancel()
+  }
 })
