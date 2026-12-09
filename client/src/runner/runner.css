@@ -1,0 +1,154 @@
+.tf-runner {
+  --panel: #0e1727;
+  --frame: #263e52;
+  --accent: #75f3df;
+  --muted: #a7b9ce;
+  background: #090f1b;
+  color: #e6f9ff;
+  font-family: "Barlow", "Aptos", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+  max-width: 1220px;
+  margin-inline: auto;
+  padding: clamp(16px, 2.4vw, 34px);
+  width: 100%;
+}
+.tf-runner * { box-sizing: border-box; }
+.tf-runner-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.tf-runner-header h1 {
+  font-size: clamp(32px, 4vw, 64px);
+  line-height: 0.99;
+  letter-spacing: -0.055em;
+  margin: 7px 0 0;
+  font-weight: 800;
+}
+.tf-round {
+  align-items: center;
+  color: var(--accent);
+  display: flex;
+  font: 600 12px "Cascadia Mono", Consolas, monospace;
+  gap: 10px;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.tf-round span { background: var(--accent); width: 4px; height: 4px; }
+.tf-sound {
+  background: var(--panel);
+  color: #e1f7ff;
+  border: 1px solid var(--frame);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.tf-sound:hover, .tf-sound:focus-visible { border-color: var(--accent); }
+.tf-audio { height: 12px; align-items: end; display: inline-flex; gap: 2px; }
+.tf-audio i { display: block; width: 2px; background: var(--accent); }
+.tf-audio i:nth-child(1) { height: 55%; }
+.tf-audio i:nth-child(2) { height: 100%; }
+.tf-audio i:nth-child(3) { height: 72%; }
+.tf-muted i { height: 20% !important; background: var(--muted); }
+.tf-runner-hud {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(92px, 1.3fr);
+  background: var(--panel);
+  border: 1px solid var(--frame);
+}
+.tf-stat {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  padding: 9px clamp(6px, 1.4vw, 18px);
+  min-height: 62px;
+}
+.tf-stat + .tf-stat { border-left: 1px solid var(--frame); }
+.tf-stat > span, .tf-progress label {
+  color: var(--muted);
+  font: 500 clamp(9px, 1vw, 12px) "Cascadia Mono", Consolas, monospace;
+}
+.tf-stat strong { font-size: clamp(14px, 1.8vw, 24px); line-height: 1; }
+.tf-stat small { color: var(--muted); font-size: 0.68em; }
+.tf-lives { display: flex; align-items: center; min-height: 23px; gap: clamp(3px, 0.8vw, 9px); }
+.tf-lives i {
+  width: clamp(12px, 1.5vw, 17px);
+  height: clamp(12px, 1.5vw, 17px);
+  background: var(--accent);
+  clip-path: polygon(0 16%, 16% 16%, 16% 0, 39% 0, 39% 16%, 61% 16%, 61% 0, 84% 0, 84% 16%, 100% 16%, 100% 52%, 50% 100%, 0 52%);
+}
+.tf-lives .tf-spent { background: #42556e; }
+.tf-coin-count { color: #ffd18b; display: flex; align-items: center; gap: 7px; }
+.tf-coin-count i { width: 8px; height: 11px; border: 2px solid #ffd18b; border-radius: 2px; }
+.tf-dash-ready { color: var(--accent); }
+.tf-timer { background: #172639; text-align: right; }
+.tf-timer strong { font-family: "Cascadia Mono", Consolas, monospace; }
+.tf-urgent strong { color: #ff9a7e; }
+.tf-course { position: relative; border: 1px solid var(--frame); border-top: 0; }
+.tf-course-canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.tf-overlay {
+  position: absolute;
+  inset: 0;
+  background: #0a1222bc;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 6px;
+  font-weight: 700;
+  color: #e0fffc;
+}
+.tf-overlay b { font-size: clamp(56px, 9vw, 116px); line-height: 1; color: var(--accent); }
+.tf-progress {
+  display: grid;
+  grid-template-columns: auto minmax(30px, 1fr) 4ch;
+  align-items: center;
+  gap: clamp(10px, 1.4vw, 18px);
+  border: 1px solid var(--frame);
+  border-top: 0;
+  background: var(--panel);
+  padding: 11px 15px;
+}
+.tf-progress progress {
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: #293a51;
+  accent-color: var(--accent);
+}
+.tf-progress progress::-webkit-progress-bar { background: #293a51; }
+.tf-progress progress::-webkit-progress-value { background: var(--accent); }
+.tf-progress progress::-moz-progress-bar { background: var(--accent); }
+.tf-progress strong { text-align: right; font-size: 13px; color: var(--accent); }
+.tf-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.tf-controls kbd {
+  display: inline-block;
+  padding: 2px 5px;
+  border: 1px solid #38506a;
+  background: var(--panel);
+  color: #dceeff;
+  font: 11px "Cascadia Mono", Consolas, monospace;
+}
+@media (max-width: 480px) {
+  .tf-runner { padding: 12px; }
+  .tf-runner-hud { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(68px, 1fr); }
+  .tf-stat { min-height: 52px; }
+}

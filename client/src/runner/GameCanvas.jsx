@@ -1,0 +1,96 @@
+import { useEffect, useRef } from 'react'
+import { MAP } from '../../../shared/map.js'
+import { createBackdrop, drawScene, VIEW_HEIGHT, VIEW_WIDTH } from './drawScene.js'
+
+const cameraFor = x => Math.max(0, Math.min(MAP.width - VIEW_WIDTH, x - VIEW_WIDTH * 0.36))
+const bursts = {
+  jump: ['#55e4d6', 8],
+  dash: ['#75eeff', 14],
+  damage: ['#ff7d71', 20],
+  armed: ['#ffc653', 12],
+}
+
+function burst(particles, type, x, y) {
+  const [color, count] = bursts[type]
+  for (let i = 0; i < count; i++) {
+    const angle = i * Math.PI * 2 / count
+    const velocity = 35 + Math.random() * 110
+    const life = 0.22 + Math.random() * 0.34
+    particles.push({
+      x, y, color, life, maxLife: life, size: 2 + Math.floor(Math.random() * 4),
+      vx: Math.cos(angle) * velocity,
+      vy: Math.sin(angle) * velocity - 24,
+    })
+  }
+}
+
+export default function GameCanvas({ round, sound }) {
+  const canvas = useRef(null)
+  const latest = useRef(round)
+  useEffect(() => { latest.current = round }, [round])
+
+  useEffect(() => {
+    const ctx = canvas.current.getContext('2d')
+    if (!ctx) return
+    const gradient = createBackdrop(ctx)
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let last = latest.current
+    let shown = { ...last.runner }
+    let camera = cameraFor(shown.x)
+    let particles = []
+    let previousTime = performance.now()
+    let frameId
+
+    function animate(time) {
+      const current = latest.current
+      const target = current.runner
+      const dt = Math.min(0.05, (time - previousTime) / 1000)
+      previousTime = time
+      const reduced = motion.matches
+      const roundChanged = last.number !== current.number || last.tick > current.tick
+      const damaged = !roundChanged && last.runner.damageNumber !== target.damageNumber
+      const factor = 1 - Math.exp(-29 * dt)
+      shown = {
+        ...target,
+        x: roundChanged || damaged ? target.x : shown.x + (target.x - shown.x) * factor,
+        y: roundChanged || damaged ? target.y : shown.y + (target.y - shown.y) * factor,
+      }
+      const destination = cameraFor(shown.x)
+      camera = roundChanged || damaged ? destination : camera + (destination - camera) * (1 - Math.exp(-8 * dt))
+
+      if (roundChanged || reduced) particles = []
+      if (last !== current && !roundChanged) {
+        for (const key of ['jump', 'dash', 'damage']) {
+          if (last.runner[key + 'Number'] === target[key + 'Number']) continue
+          sound.play(key)
+          const origin = key === 'damage' ? last.runner : shown
+          if (!reduced) burst(particles, key, origin.x + origin.w / 2, origin.y + origin.h * 0.7)
+        }
+        if (last.runner.coins !== target.coins) sound.play('coin')
+        if (last.countdownMs > 0 && current.countdownMs === 0) sound.play('start')
+        for (const obstacle of current.obstacles) {
+          if (!obstacle.active || last.obstacles.some(old => old.id === obstacle.id && old.active)) continue
+          const { x, y, w, h } = obstacle.bounds
+          if (x > camera + VIEW_WIDTH || x + w < camera) continue
+          sound.play('armed')
+          if (!reduced) burst(particles, 'armed', x + w / 2, y + h / 2)
+        }
+      }
+      for (const particle of particles) {
+        particle.life -= dt
+        particle.x += particle.vx * dt
+        particle.y += particle.vy * dt
+        particle.vy += 150 * dt
+      }
+      particles = particles.filter(particle => particle.life > 0)
+      drawScene(ctx, gradient, { round: current, runner: shown, camera, clock: time, particles, reduced })
+      last = current
+      frameId = requestAnimationFrame(animate)
+    }
+
+    frameId = requestAnimationFrame(animate)
+    return () => cancelAnimationFrame(frameId)
+  }, [sound])
+
+  return <canvas ref={canvas} width={VIEW_WIDTH} height={VIEW_HEIGHT} className="tf-course-canvas" aria-label="Neon Foundry platform course" />
+}
