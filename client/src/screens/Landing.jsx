@@ -4,8 +4,8 @@ import { CLIENT_EVENT } from '../../../shared/events.js'
 import { Icon, Notice } from '../components/Arcade.jsx'
 
 export const ROLE_COPY = {
-  architect: 'Spend energy to drag traps into marked bays and stop the Runner before the finish.',
-  runner: 'Jump and dash through the course. Reach the finish before time or lives run out.',
+  architect: 'Build instant traps in marked bays. Drag a placed trap to relocate it once.',
+  runner: 'Jump clear to save your Dash Break, or dash through a spike to launch onto a higher route.',
 }
 
 function ArenaArt() {

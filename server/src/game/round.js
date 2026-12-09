@@ -5,7 +5,7 @@ import {
 import { EMPTY_INPUT } from '../../../shared/contracts.js'
 import { MAP } from '../../../shared/map.js'
 import { makeRunner, stepRunner } from '../physics/runner.js'
-import { obstacleState, placedObstacle, placementError } from './obstacles.js'
+import { canRelocate, obstacleState, placedObstacle, placementError } from './obstacles.js'
 
 export function addActivity(room, kind, message) {
   room.activity.push({ id: ++room.activityId, kind, message })
@@ -15,6 +15,7 @@ export function addActivity(room, kind, message) {
 export function startRound(room) {
   const runner = [...room.players.values()].find(player => player.role === ROLE.RUNNER)
   const architect = [...room.players.values()].find(player => player.role === ROLE.ARCHITECT)
+  const openingSpike = placedObstacle('opening-spike', 'spikes', MAP.openingSpikeSlot, 0, true)
   room.round = {
     number: room.results.length + 1,
     runnerId: runner.id,
@@ -23,8 +24,9 @@ export function startRound(room) {
     countdownTicks: Math.round(COUNTDOWN_MS / STEP_MS),
     runner: makeRunner(),
     energyUnits: MAX_ENERGY * TICK_RATE,
-    obstacles: new Map(),
+    obstacles: new Map([[openingSpike.id, openingSpike]]),
     obstacleId: 0,
+    dashBreak: null,
     trapHits: 0,
     collectedCoins: new Set(),
     input: EMPTY_INPUT,
@@ -51,14 +53,31 @@ export function place(room, payload) {
   const obstacle = placedObstacle(id, type, slotId, round.ticks * STEP_MS)
   round.obstacles.set(id, obstacle)
   round.energyUnits -= OBSTACLES[type].cost * TICK_RATE
-  addActivity(room, 'placed', `${OBSTACLES[type].label} arming at ${slotId}.`)
+  addActivity(room, 'placed', `${OBSTACLES[type].label} placed at ${slotId}.`)
   return { id }
+}
+
+export function relocate(room, payload) {
+  const { round } = room
+  const { id, slotId } = payload ?? {}
+  const obstacle = round.obstacles.get(id)
+  if (!canRelocate(obstacle)) return { error: 'This trap cannot be relocated.' }
+  if (slotId === obstacle.slotId) return { error: 'Choose a different bay.' }
+  const error = placementError(round, obstacle.type, slotId, obstacle)
+  if (error) return { error }
+
+  obstacle.slotId = slotId
+  obstacle.relocated = true
+  if (round.runner.supportId === id) round.runner.supportId = null
+  addActivity(room, 'relocated', `${OBSTACLES[obstacle.type].label} relocated to ${slotId}.`)
+  return { id, slotId }
 }
 
 export function remove(room, payload) {
   const { round } = room
   const obstacle = round.obstacles.get(payload?.id)
   if (!obstacle) return { error: 'This obstacle is no longer on the map.' }
+  if (obstacle.fixed || obstacle.type === 'launchPad') return { error: 'This obstacle cannot be removed.' }
   if (round.ticks * STEP_MS < obstacle.removableAtMs) {
     return { error: 'Wait for the minimum obstacle lifetime before removing it.' }
   }
@@ -132,17 +151,17 @@ export function stepRound(room) {
   const obstacles = []
   for (const obstacle of round.obstacles.values()) {
     if (obstacle.type === 'movingPlatform') previous.set(obstacle.id, obstacleState(obstacle, before))
-    const state = obstacleState(obstacle, now)
-    if (state.active && !obstacle.announced) {
-      obstacle.announced = true
-      addActivity(room, 'armed', `${OBSTACLES[obstacle.type].label} is active.`)
-    }
-    obstacles.push(state)
+    obstacles.push(obstacleState(obstacle, now))
   }
   const input = now - round.lastInputMs <= PHYSICS.inputTimeoutMs ? round.input : EMPTY_INPUT
+  const previousDashBreak = round.dashBreak
   const events = stepRunner(round, input, now, obstacles, previous, round.pendingPress)
   round.pendingPress.jump = false
   round.pendingPress.dash = false
+  if (round.dashBreak !== previousDashBreak) {
+    if (round.dashBreak.stage === 'converted') addActivity(room, 'dashBreak', 'Dash Break · Spike Trap converted into a launch pad.')
+    else addActivity(room, 'dashBreak', 'Launch pad used. The Runner is airborne.')
+  }
   if (events.damage) {
     if (!events.fell) round.trapHits++
     addActivity(room, 'damage', events.fell ? 'The Runner fell.' : 'The Runner took damage.')
@@ -161,7 +180,7 @@ export function roundSnapshot(round) {
   const now = round.ticks * STEP_MS
   const {
     x, y, w, h, vx, vy, facing, grounded, lives, coins, maxProgressPx, checkpoint,
-    invulnerableUntilMs, dashReadyAtMs, damageNumber, jumpNumber, dashNumber,
+    invulnerableUntilMs, dashReadyAtMs, damageNumber, jumpNumber, dashNumber, dashBreakAvailable,
   } = round.runner
 
   return {
@@ -173,11 +192,12 @@ export function roundSnapshot(round) {
     elapsedMs: Math.round(now),
     remainingMs: Math.max(0, Math.ceil(ROUND_MS - now)),
     energy: Math.round(round.energyUnits / TICK_RATE * 100) / 100,
+    dashBreak: round.dashBreak,
     runner: {
       x, y, w, h, vx, vy, facing, grounded, lives, coins, maxProgressPx, checkpoint,
       invulnerableMs: Math.max(0, Math.ceil(invulnerableUntilMs - now)),
       dashCooldownMs: Math.max(0, Math.ceil(dashReadyAtMs - now)),
-      damageNumber, jumpNumber, dashNumber,
+      damageNumber, jumpNumber, dashNumber, dashBreakAvailable,
       progress: Math.min(1, Math.max(0, (x - MAP.startX) / (MAP.finishX - MAP.startX))),
     },
     obstacles: Array.from(round.obstacles.values(), obstacle => obstacleState(obstacle, now)),

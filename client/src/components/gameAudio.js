@@ -3,7 +3,7 @@ const tones = {
   dash: [[380, 89, 0.20, 'sawtooth']],
   damage: [[180, 65, 0.25, 'sawtooth']],
   coin: [[620, 860, 0.10, 'sine'], [920, 1120, 0.13, 'sine']],
-  armed: [[150, 190, 0.10, 'triangle'], [200, 250, 0.14, 'triangle']],
+  launch: [[228, 660, 0.22, 'triangle'], [460, 770, 0.16, 'sine']],
   start: [[370, 522, 0.11, 'triangle'], [520, 780, 0.22, 'triangle']],
   place: [[280, 174, 0.11, 'triangle'], [500, 248, 0.08, 'square']],
   victory: [[392, 440, 0.14, 'triangle'], [523, 587, 0.18, 'triangle'], [659, 784, 0.34, 'triangle']],

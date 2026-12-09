@@ -1,7 +1,7 @@
 import { PHASE, ROLE } from '../../../shared/constants.js'
 import { CLIENT_EVENT, ERROR_CODE } from '../../../shared/events.js'
 import { parseRunnerInput } from '../../../shared/contracts.js'
-import { inputForRound, place, remove } from '../game/round.js'
+import { inputForRound, place, relocate, remove } from '../game/round.js'
 import { failure, rematch, selectRole, setReady, success } from '../rooms/registry.js'
 
 export function registerMultiplayerEvents(io, registry, publish) {
@@ -55,6 +55,10 @@ export function registerMultiplayerEvents(io, registry, publish) {
     listen(CLIENT_EVENT.REMOVE_OBSTACLE, (room, _player, payload) => {
       const response = remove(room, payload)
       return response.error ? failure(ERROR_CODE.INVALID_REMOVAL, response.error) : success(response)
+    }, { role: ROLE.ARCHITECT, playing: true })
+    listen(CLIENT_EVENT.RELOCATE_OBSTACLE, (room, _player, payload) => {
+      const response = relocate(room, payload)
+      return response.error ? failure(ERROR_CODE.INVALID_RELOCATION, response.error) : success(response)
     }, { role: ROLE.ARCHITECT, playing: true })
     listen(CLIENT_EVENT.RUNNER_INPUT, (room, _player, payload) => {
       const input = parseRunnerInput(payload)

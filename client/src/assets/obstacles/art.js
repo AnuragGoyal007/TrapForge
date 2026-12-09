@@ -7,8 +7,9 @@ import fallingBlock from './falling-block.svg'
 import slowZone from './slow-zone.svg'
 import fakePlatform from './fake-platform.svg'
 import gravityZone from './gravity-zone.svg'
+import launchPad from './launch-pad.svg'
 
-export const obstacleSprites = { spikes, saw, laser, movingPlatform, fallingBlock, slowZone, fakePlatform, gravityZone }
+export const obstacleSprites = { spikes, saw, laser, movingPlatform, fallingBlock, slowZone, fakePlatform, gravityZone, launchPad }
 
 const images = Object.fromEntries(Object.entries(obstacleSprites).map(([type, src]) => {
   const image = new Image()
@@ -39,22 +40,8 @@ export function drawObstacle(ctx, obstacle, elapsedMs, reducedMotion = false) {
       ctx.drawImage(image, x, y, w, h)
     }
   } else {
-    ctx.fillStyle = OBSTACLES[type].color
+    ctx.fillStyle = OBSTACLES[type]?.color ?? '#71ffda'
     ctx.fillRect(x, y, w, h)
   }
-  ctx.restore()
-  if (active) return
-
-  ctx.save()
-  ctx.strokeStyle = '#ffbf72'
-  ctx.lineWidth = 2
-  ctx.setLineDash([5, 4])
-  if (!reducedMotion) ctx.lineDashOffset = -elapsedMs / 28
-  ctx.strokeRect(x, y, w, h)
-  ctx.fillStyle = '#ffbf72'
-  ctx.fillRect(x + w / 2 - 7, y - 19, 14, 14)
-  ctx.fillStyle = '#281d27'
-  ctx.fillRect(x + w / 2 - 1, y - 16, 2, 5)
-  ctx.fillRect(x + w / 2 - 1, y - 9, 2, 2)
   ctx.restore()
 }

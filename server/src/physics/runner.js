@@ -9,6 +9,7 @@ export function makeRunner() {
     lives: MAX_LIVES, coins: 0, maxProgressPx: 0, checkpoint: 0,
     invulnerableUntilMs: 0, damageNumber: 0, jumpNumber: 0, dashNumber: 0,
     dashReadyAtMs: 0,
+    dashBreakAvailable: true,
   }
   resetPosition(runner, MAP.startX, 0)
   return runner
@@ -88,6 +89,36 @@ function moveVertically(runner, dt, surfaces, movingSurface, now) {
 
 const FIXED_SURFACES = MAP.platforms.map(bounds => ({ bounds, id: null }))
 
+function resolveDashBreak(round, obstacles, now) {
+  const { runner } = round
+  let convertedId
+  if (runner.dashBreakAvailable && runner.dashUntilMs > now) {
+    const spike = obstacles.find(item => item.type === 'spikes' && item.hazard && overlap(item.bounds, runner))
+    if (spike) {
+      convertedId = spike.id
+      round.obstacles.get(spike.id).type = 'launchPad'
+      runner.dashBreakAvailable = false
+      round.dashBreak = { stage: 'converted', slotId: spike.slotId, bounds: spike.bounds, atMs: now }
+    }
+  }
+
+  const pad = obstacles.find(item => item.type === 'launchPad' && overlap(item.bounds, runner))
+  if (pad) {
+    round.obstacles.delete(pad.id)
+    runner.y = Math.min(runner.y, pad.bounds.y - runner.h)
+    runner.dashUntilMs = 0
+    runner.vx = runner.facing * PHYSICS.launchSpeed
+    runner.vy = -PHYSICS.launchJumpSpeed
+    runner.grounded = false
+    runner.supportId = null
+    runner.lastGroundMs = -Infinity
+    runner.jumpBufferedUntilMs = -1
+    runner.jumpCut = true
+    round.dashBreak = { stage: 'launched', slotId: pad.slotId, bounds: pad.bounds, atMs: now }
+  }
+  return convertedId
+}
+
 export function stepRunner(round, input, now, obstacles, previousObstacles, pressed) {
   const { runner } = round
   const dt = STEP_MS / 1000
@@ -144,7 +175,8 @@ export function stepRunner(round, input, now, obstacles, previousObstacles, pres
   }
 
   const fell = runner.y > MAP.height
-  const hit = fell || obstacles.some(item => item.hazard && overlap(item.bounds, runner))
+  const convertedId = fell ? null : resolveDashBreak(round, obstacles, now)
+  const hit = fell || obstacles.some(item => item.id !== convertedId && item.hazard && overlap(item.bounds, runner))
   const progress = clamp(runner.x - MAP.startX, 0, MAP.finishX - MAP.startX)
   if (!fell) runner.maxProgressPx = Math.max(runner.maxProgressPx, Math.floor(progress))
 
@@ -154,6 +186,7 @@ export function stepRunner(round, input, now, obstacles, previousObstacles, pres
   const nextCheckpoint = MAP.checkpoints[runner.checkpoint]
   if (runner.x >= nextCheckpoint && runner.y + runner.h <= 480.01) {
     runner.checkpoint++
+    runner.dashBreakAvailable = true
     checkpoint = true
   }
 

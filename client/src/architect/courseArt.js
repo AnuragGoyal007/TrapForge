@@ -1,4 +1,5 @@
 import { drawObstacle } from '../assets/obstacles/art.js'
+import { drawDashBreak, drawLaunchCatwalk, drawNoBuildBuffer } from '../components/courseEffects.js'
 import { MAP } from '../../../shared/map.js'
 
 export function drawTerrain(ctx) {
@@ -44,10 +45,12 @@ export function drawTerrain(ctx) {
     ctx.fillRect(x - 1, 326, 2, 154)
     ctx.fillRect(x, 326, 20, 11)
   }
+  drawLaunchCatwalk(ctx)
 }
 
 export function drawRound(ctx, round, reducedMotion) {
   ctx.clearRect(0, 0, MAP.width, MAP.height)
+  drawNoBuildBuffer(ctx, round.runner)
   const collected = new Set(round.collectedCoinIds)
   for (const { id, x, y } of MAP.coins) {
     if (collected.has(id)) continue
@@ -62,6 +65,7 @@ export function drawRound(ctx, round, reducedMotion) {
   for (const obstacle of round.obstacles) {
     drawObstacle(ctx, obstacle, round.elapsedMs, reducedMotion)
   }
+  drawDashBreak(ctx, round)
 
   const { x, y, w, h, facing, invulnerableMs } = round.runner
   ctx.fillStyle = invulnerableMs > 0 ? '#a4bcff' : '#77f8ec'

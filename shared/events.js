@@ -8,6 +8,7 @@ export const CLIENT_EVENT = Object.freeze({
   RUNNER_INPUT: 'runner:input',
   PLACE_OBSTACLE: 'architect:place',
   REMOVE_OBSTACLE: 'architect:remove',
+  RELOCATE_OBSTACLE: 'architect:relocate',
 })
 
 export const SERVER_EVENT = Object.freeze({
@@ -31,4 +32,5 @@ export const ERROR_CODE = Object.freeze({
   INVALID_INPUT: 'INVALID_INPUT',
   INVALID_PLACEMENT: 'INVALID_PLACEMENT',
   INVALID_REMOVAL: 'INVALID_REMOVAL',
+  INVALID_RELOCATION: 'INVALID_RELOCATION',
 })

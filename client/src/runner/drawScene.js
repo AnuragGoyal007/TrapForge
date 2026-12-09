@@ -1,4 +1,5 @@
 import { drawObstacle } from '../assets/obstacles/art.js'
+import { drawDashBreak, drawLaunchCatwalk, drawNoBuildBuffer } from '../components/courseEffects.js'
 import { MAP } from '../../../shared/map.js'
 
 export const VIEW_WIDTH = 1152
@@ -126,6 +127,8 @@ export function drawScene(ctx, gradient, frame) {
   const visible = (x, w = 0) => x + w >= camera - 28 && x <= camera + VIEW_WIDTH + 28
   rect(ctx, 0, 560, MAP.width, 16, '#101a2e')
   for (const platform of MAP.platforms) if (visible(platform.x, platform.w)) drawPlatform(ctx, platform)
+  if (visible(MAP.launchCatwalk.x, MAP.launchCatwalk.w)) drawLaunchCatwalk(ctx)
+  drawNoBuildBuffer(ctx, round.runner)
   const collected = new Set(round.collectedCoinIds)
   for (const coin of MAP.coins) if (visible(coin.x) && !collected.has(coin.id)) drawCoin(ctx, coin, animatedClock)
   MAP.checkpoints.forEach((x, i) => {
@@ -133,8 +136,19 @@ export function drawScene(ctx, gradient, frame) {
   })
   if (visible(MAP.finishX)) drawGate(ctx, MAP.finishX, true, false)
   for (const obstacle of round.obstacles) {
-    if (visible(obstacle.bounds.x, obstacle.bounds.w)) drawObstacle(ctx, obstacle, clock, reduced)
+    const { x, y, w } = obstacle.bounds
+    if (!visible(x, w)) continue
+    drawObstacle(ctx, obstacle, clock, reduced)
+    if (obstacle.fixed && obstacle.type === 'spikes' && runner.dashBreakAvailable) {
+      ctx.save()
+      ctx.textAlign = 'center'
+      ctx.font = 'bold 12px monospace'
+      ctx.fillStyle = '#a1fae3'
+      ctx.fillText('SHIFT · DASH BREAK', x + w / 2, y - 18)
+      ctx.restore()
+    }
   }
+  drawDashBreak(ctx, round)
   for (const particle of particles) {
     ctx.globalAlpha = particle.life / particle.maxLife
     rect(ctx, particle.x, particle.y, particle.size, particle.size, particle.color)

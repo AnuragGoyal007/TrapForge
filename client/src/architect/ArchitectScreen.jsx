@@ -4,6 +4,7 @@ import {
 } from '../../../shared/constants.js'
 import { CLIENT_EVENT } from '../../../shared/events.js'
 import { MAP } from '../../../shared/map.js'
+import { buildBuffer, obstacleEnvelope, overlaps } from '../../../shared/obstacleGeometry.js'
 import { clockText, Icon, Meter, Notice } from '../components/Arcade.jsx'
 import { obstacleSprites } from '../assets/obstacles/art.js'
 import ConstructionMap from './ConstructionMap.jsx'
@@ -11,7 +12,7 @@ import { findPlacement } from './placement.js'
 import { useObstacleDrag } from './useObstacleDrag.js'
 
 const descriptions = {
-  spikes: 'Floor spikes punish low jumps.',
+  spikes: 'Floor spikes can be converted by Dash Break.',
   movingPlatform: 'A solid lift cycles up and down.',
   laser: 'The beam cycles between on and off.',
   fallingBlock: 'A block drops, then rises to reset.',
@@ -21,7 +22,6 @@ const descriptions = {
   gravityZone: 'Reduces gravity inside its field.',
 }
 
-const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 const seconds = ms => `${(Math.ceil(ms / 100) / 10).toFixed(1)}s`
 
 function TrapLibrary({ selected, onSelect, energy, playing, bind }) {
@@ -48,22 +48,24 @@ function ObstacleList({ round, canBuild, busy, remove }) {
   const { obstacles, elapsedMs } = round
   return <section className="arcade-panel obstacle-monitor">
     <div className="section-title"><Icon name="target" size={18} /><h2>Deployed obstacles</h2><span>{obstacles.length} / {MAP.slots.length}</span></div>
-    {obstacles.length === 0 ? <p className="empty-state">Place a trap to monitor its activation and removal cooldowns.</p>
+    {obstacles.length === 0 ? <p className="empty-state">Place a trap to track its location and removal cooldown.</p>
       : <ul className="deployed-list">{obstacles.map(obstacle => {
         const config = OBSTACLES[obstacle.type]
+        const pad = obstacle.type === 'launchPad'
+        const label = pad ? 'Launch pad' : config.label
+        const removable = !pad && !obstacle.fixed
         const unlock = Math.max(0, obstacle.removableAtMs - elapsedMs)
-        const arm = Math.max(0, obstacle.activatesAtMs - elapsedMs)
         return <li key={obstacle.id}>
-          <Icon name={obstacle.type} size={17} />
-          <div><strong>{config.label}</strong><small>{obstacle.slotId.replace('bay-', 'Bay ')}</small></div>
-          <span className={`obstacle-status ${obstacle.active ? '' : 'arming'}`}>
-            {obstacle.broken ? 'Broken' : obstacle.active ? 'Active' : `Arms in ${seconds(arm)}`}
+          <img className="deployed-sprite" src={obstacleSprites[obstacle.type]} alt="" />
+          <div><strong>{label}</strong><small>{obstacle.slotId.replace('bay-', 'Bay ')}</small></div>
+          <span className="obstacle-status">
+            {pad ? 'One use' : obstacle.fixed ? 'Course spike' : obstacle.relocated ? 'Relocated' : obstacle.broken ? 'Broken' : 'Drag to move once'}
           </span>
-          <button type="button" className="arcade-button compact remove-button" disabled={!canBuild || busy || unlock > 0}
+          {removable && <button type="button" className="arcade-button compact remove-button" disabled={!canBuild || busy || unlock > 0}
             aria-label={unlock ? `${config.label} removal available in ${seconds(unlock)}` : `Remove ${config.label} at ${obstacle.slotId}`}
             title={`Refund up to ${config.cost * REFUND_FRACTION} energy`} onClick={() => remove(obstacle.id)}>
             <Icon name="trash" size={14} />{unlock ? seconds(unlock) : 'Remove'}
-          </button>
+          </button>}
         </li>
       })}</ul>}
   </section>
@@ -92,14 +94,17 @@ export default function ArchitectScreen({ state, send, pending, error, audio }) 
   const progress = Math.floor(runner.progress * 100)
   const runnerName = state.players.find(player => player.id === round.runnerId)?.name ?? 'Runner'
 
-  function describeSlot(slot, type = selected) {
+  function describeSlot(slot, type = selected, source = null) {
     if (!slot) return 'Traps can only be placed in marked bays.'
     if (!playing) return 'Construction opens when the countdown ends.'
     if (pending) return 'Waiting for the server.'
+    if (source?.slotId === slot.id) return 'Drag to another bay.'
     if (occupied.has(slot.id)) return 'This bay is occupied.'
-    if (overlaps(slot, runner)) return 'The Runner is in this bay.'
+    const envelope = obstacleEnvelope(type, slot)
+    if (overlaps(buildBuffer(runner), envelope)) return 'This trap overlaps the Runner’s no-build buffer.'
+    if (MAP.routeClearance.some(area => overlaps(envelope, area))) return 'Keep the traversable route open.'
     const cost = OBSTACLES[type].cost
-    if (round.energy < cost) return `Insufficient energy. This trap costs ${cost}.`
+    if (!source && round.energy < cost) return `Insufficient energy. This trap costs ${cost}.`
     return ''
   }
 
@@ -107,14 +112,16 @@ export default function ArchitectScreen({ state, send, pending, error, audio }) 
     setFeedback({ message, tone: 'error' })
   }
 
-  async function place(slotId, type = selected) {
-    const issue = describeSlot(MAP.slots.find(slot => slot.id === slotId), type)
+  async function place(slotId, type = selected, source = null) {
+    const issue = describeSlot(MAP.slots.find(slot => slot.id === slotId), type, source)
     if (issue) return reject(issue)
     setFeedback(null)
-    const response = await send(CLIENT_EVENT.PLACE_OBSTACLE, { type, slotId })
+    const response = source
+      ? await send(CLIENT_EVENT.RELOCATE_OBSTACLE, { id: source.id, slotId })
+      : await send(CLIENT_EVENT.PLACE_OBSTACLE, { type, slotId })
     if (response) {
       audio?.play('place')
-      setFeedback({ message: `${OBSTACLES[type].label} arming in ${slotId.replace('bay-', 'bay ')}.`, tone: 'success' })
+      setFeedback({ message: `${OBSTACLES[type].label} ${source ? 'moved to' : 'active in'} ${slotId.replace('bay-', 'bay ')}.`, tone: 'success' })
     }
   }
 
@@ -124,10 +131,11 @@ export default function ArchitectScreen({ state, send, pending, error, audio }) 
     if (response) setFeedback({ message: `Obstacle removed. ${response.refund} energy refunded.`, tone: 'success' })
   }
 
-  const { drag, bind } = useObstacleDrag(viewport, stage, setSelected, (point, type) => {
-    const target = findPlacement(point, slot => describeSlot(slot, type))
+  const { drag, bind, suppressClick } = useObstacleDrag(viewport, stage, setSelected, (point, type, source) => {
+    const target = findPlacement(point, slot => describeSlot(slot, type, source))
+    if (source && target.slot?.id === source.slotId) return
     if (target.issue) reject(target.issue)
-    else void place(target.slot.id, type)
+    else void place(target.slot.id, type, source)
   })
 
   return <main className="page-width architect-view">
@@ -149,9 +157,9 @@ export default function ArchitectScreen({ state, send, pending, error, audio }) 
         <strong>{progress}%</strong><Meter label="Course progress" value={progress} color="cyan" /><small>Checkpoint {runner.checkpoint} / {MAP.checkpoints.length}</small></div>
       <div className="hud-card"><span><Icon name="pulse" size={15} />Runner dash</span>
         <strong className={runner.dashCooldownMs ? '' : 'dash-ready'}>{runner.dashCooldownMs ? seconds(runner.dashCooldownMs) : 'Ready'}</strong>
-        <small>Ability cooldown</small></div>
+        <small>Dash Break {runner.dashBreakAvailable ? 'available' : 'spent'}</small></div>
       <div className="hud-card"><span><Icon name="architect" size={15} />Active obstacles</span><strong>{active}<small> / {MAP.slots.length}</small></strong>
-        <small>{round.obstacles.filter(obstacle => !obstacle.active).length} arming</small></div>
+        <small>Builds are instant</small></div>
     </div>
     {!playing && <div className="architect-countdown" role="status">
       <span>{round.number === 2 ? 'Roles switched. Round 2 starts in' : 'Construction starts in'}</span>
@@ -160,7 +168,7 @@ export default function ArchitectScreen({ state, send, pending, error, audio }) 
     <div className="architect-layout">
       <div className="architect-main">
         <ConstructionMap round={round} occupied={occupied} selected={selected} busy={Boolean(pending)} viewport={viewport} stage={stage} drag={drag}
-          describeSlot={describeSlot} place={place} playing={playing} />
+          describeSlot={describeSlot} place={place} playing={playing} bind={bind} suppressClick={suppressClick} />
         <Notice message={error || feedback?.message} tone={error ? 'error' : feedback?.tone} />
         <ObstacleList round={round} canBuild={playing} busy={Boolean(pending)} remove={remove} />
       </div>

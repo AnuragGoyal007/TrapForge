@@ -3,17 +3,17 @@ import { toWorld } from './placement.js'
 
 export function useObstacleDrag(viewport, stage, select, drop) {
   const pointer = useRef(null)
+  const consumedClick = useRef(null)
   const [drag, setDrag] = useState(null)
   const dragging = Boolean(drag)
 
-  function position(current) {
-    return {
+  const position = useCallback(current => ({
       type: current.type,
+      source: current.source,
       x: current.x,
       y: current.y,
       point: toWorld(viewport.current, stage.current, current.x, current.y),
-    }
-  }
+  }), [stage, viewport])
 
   const reset = useCallback(() => {
     const current = pointer.current
@@ -43,15 +43,11 @@ export function useObstacleDrag(viewport, stage, select, drop) {
     let frame
     function updatePoint() {
       const current = pointer.current
-      if (!current?.active) return
-      setDrag({
-        type: current.type, x: current.x, y: current.y,
-        point: toWorld(node, stage.current, current.x, current.y),
-      })
+      if (current) setDrag(position(current))
     }
     function pan() {
       const current = pointer.current
-      if (!current?.active) return
+      if (!current) return
       const box = node.getBoundingClientRect()
       if (current.y >= box.top && current.y < box.bottom && current.x >= box.left && current.x < box.right) {
         const edge = Math.min(56, box.width * 0.14)
@@ -67,35 +63,33 @@ export function useObstacleDrag(viewport, stage, select, drop) {
       node.removeEventListener('scroll', updatePoint)
       cancelAnimationFrame(frame)
     }
-  }, [dragging, stage, viewport])
+  }, [dragging, position, viewport])
 
-  function bind(type) {
+  function bind(type, source = null) {
     return {
       onPointerDown(event) {
         if (event.button !== 0 || event.pointerType === 'touch' || pointer.current) return
         const button = event.currentTarget
         const { clientX: x, clientY: y, pointerId: id } = event
-        pointer.current = { id, type, button, x, y, startX: x, startY: y, active: false }
+        pointer.current = { id, type, button, source, x, y }
+        consumedClick.current = source ? button : null
         button.setPointerCapture(id)
+        if (!source) select(type)
+        setDrag(position(pointer.current))
       },
       onPointerMove(event) {
         const current = pointer.current
         if (current?.id !== event.pointerId) return
         current.x = event.clientX
         current.y = event.clientY
-        if (!current.active) {
-          if (Math.hypot(current.x - current.startX, current.y - current.startY) < 7) return
-          current.active = true
-          select(type)
-        }
         setDrag(position(current))
       },
       onPointerUp(event) {
         const current = pointer.current
         if (current?.id !== event.pointerId) return
-        const point = current.active && toWorld(viewport.current, stage.current, event.clientX, event.clientY)
+        const point = toWorld(viewport.current, stage.current, event.clientX, event.clientY)
         reset()
-        if (point) drop(point, type)
+        if (point) drop(point, current.type, current.source)
       },
       onPointerCancel(event) {
         if (pointer.current?.id === event.pointerId) reset()
@@ -106,5 +100,11 @@ export function useObstacleDrag(viewport, stage, select, drop) {
     }
   }
 
-  return { drag, bind }
+  function suppressClick(event) {
+    const consumed = event.detail > 0 && consumedClick.current === event.currentTarget
+    consumedClick.current = null
+    return consumed
+  }
+
+  return { drag, bind, suppressClick }
 }

@@ -8,7 +8,8 @@ const bursts = {
   land: ['#9dd6e6', 7],
   dash: ['#75eeff', 14],
   damage: ['#ff7d71', 20],
-  armed: ['#ffc653', 12],
+  place: ['#ffc653', 8],
+  launch: ['#92ffe3', 18],
 }
 
 function burst(particles, type, x, y) {
@@ -76,12 +77,17 @@ export default function GameCanvas({ round, sound }) {
         }
         if (last.runner.coins !== target.coins) sound.play('coin')
         if (last.countdownMs > 0 && current.countdownMs === 0) sound.play('start')
+        if (current.dashBreak?.stage === 'launched' && current.dashBreak.atMs !== last.dashBreak?.atMs) {
+          const { x, y, w } = current.dashBreak.bounds
+          sound.play('launch')
+          if (!reduced) burst(particles, 'launch', x + w / 2, y)
+        }
         for (const obstacle of current.obstacles) {
-          if (!obstacle.active || last.obstacles.some(old => old.id === obstacle.id && old.active)) continue
+          if (obstacle.fixed || last.obstacles.some(old => old.id === obstacle.id && old.slotId === obstacle.slotId)) continue
           const { x, y, w, h } = obstacle.bounds
           if (x > camera + VIEW_WIDTH || x + w < camera) continue
-          sound.play('armed')
-          if (!reduced) burst(particles, 'armed', x + w / 2, y + h / 2)
+          sound.play('place')
+          if (!reduced) burst(particles, 'place', x + w / 2, y + h / 2)
         }
       }
       for (const particle of particles) {

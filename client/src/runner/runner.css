@@ -28,6 +28,27 @@
   margin: 4px 0 0;
   font-weight: 800;
 }
+.tf-break {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  border-left: 2px solid var(--frame);
+  padding-left: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tf-break[data-ready="true"] { border-color: var(--accent); color: var(--accent); }
+.tf-break-notice {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  border-left: 2px solid var(--accent);
+  background: #142533;
+  color: var(--accent);
+  padding: 6px 10px;
+  font: 650 13px "Cascadia Mono", Consolas, monospace;
+  pointer-events: none;
+}
 .tf-round {
   align-items: center;
   color: var(--accent);

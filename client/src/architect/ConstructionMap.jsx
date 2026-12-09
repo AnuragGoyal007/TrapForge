@@ -4,6 +4,7 @@ import { MAP } from '../../../shared/map.js'
 import { obstacleBounds } from '../../../shared/obstacleGeometry.js'
 import { obstacleSprites } from '../assets/obstacles/art.js'
 import { Icon } from '../components/Arcade.jsx'
+import { dashBreakCaption } from '../components/courseEffects.js'
 import { drawRound, drawTerrain } from './courseArt.js'
 import { findPlacement, toWorld } from './placement.js'
 
@@ -21,7 +22,7 @@ function Overview({ round, occupied, position, navigate }) {
         {MAP.protectedAreas.map(area => <rect key={area.x} x={area.x} y={area.y} width={area.w} height={area.h} fill="#282a49" />)}
         {MAP.platforms.map(platform => <rect key={platform.x + ':' + platform.y} x={platform.x} y={platform.y} width={platform.w} height={platform.h} fill="#524573" />)}
         {MAP.slots.map(slot => <rect key={slot.id} x={slot.x} y={slot.y} width={slot.w} height={slot.h}
-          fill={occupied.get(slot.id)?.active ? '#ff7294' : occupied.has(slot.id) ? '#ffe197' : '#9175c9'} />)}
+          fill={occupied.get(slot.id)?.type === 'launchPad' ? '#92ffce' : occupied.has(slot.id) ? '#ff7294' : '#9175c9'} />)}
         {[MAP.startX, ...MAP.checkpoints, MAP.finishX].map(x => <path key={x} d={`M${x} 280v195`} stroke="#82a9be" strokeWidth="7" />)}
         <rect x={position.left * width} y="225" width={position.span * width} height={height - 225}
           fill="#9e72ff20" stroke="#b993ff" strokeWidth="2" vectorEffect="non-scaling-stroke" />
@@ -35,7 +36,7 @@ function Overview({ round, occupied, position, navigate }) {
   </div>
 }
 
-export default function ConstructionMap({ round, occupied, selected, describeSlot, place, busy, playing, viewport, stage, drag }) {
+export default function ConstructionMap({ round, occupied, selected, describeSlot, place, busy, playing, viewport, stage, drag, bind, suppressClick }) {
   const terrain = useRef(null)
   const scene = useRef(null)
   const motion = useRef(null)
@@ -75,13 +76,15 @@ export default function ConstructionMap({ round, occupied, selected, describeSlo
   const trap = drag?.type ?? selected
   const focusedSlot = !drag && !hover && MAP.slots.find(slot => slot.id === focused)
   const target = focusedSlot ? { slot: focusedSlot, issue: describeSlot(focusedSlot, trap) }
-    : findPlacement(drag ? drag.point : hover, slot => describeSlot(slot, trap), Boolean(drag))
-  const preview = target?.slot ? obstacleBounds(trap, target.slot) : target?.grid
+    : findPlacement(drag ? drag.point : hover, slot => describeSlot(slot, trap, drag?.source), Boolean(drag))
+  const hoverObstacle = !drag && occupied.get(target?.slot?.id)
+  const preview = !hoverObstacle && (target?.slot ? obstacleBounds(trap, target.slot) : target?.grid)
   const message = target?.issue
+  const dashBreak = dashBreakCaption(round)
 
   return <section className="arcade-panel course-panel" aria-label="Construction map">
     <div className="construction-bar">
-      <div><strong>Construction viewport</strong><span className="construction-selection">{OBSTACLES[trap].label} · {OBSTACLES[trap].cost} energy</span></div>
+      <div><strong>Construction viewport</strong><span className="construction-selection">{OBSTACLES[trap].label} · {drag?.source ? 'One-time move' : `${OBSTACLES[trap].cost} energy`}</span></div>
       <div className="pan-actions">
         <button className="arcade-button icon-button" type="button" aria-label="Pan left"
           onClick={() => { viewport.current.scrollLeft -= viewport.current.clientWidth * 0.75 }}><Icon name="left" size={16} /></button>
@@ -97,25 +100,31 @@ export default function ConstructionMap({ round, occupied, selected, describeSlo
         <canvas aria-hidden="true" width={MAP.width} height={MAP.height} ref={scene} />
         {MAP.slots.map((slot, index) => {
           const obstacle = occupied.get(slot.id)
-          const armed = obstacle?.active
+          const movable = obstacle && !obstacle.fixed && !obstacle.relocated && obstacle.type !== 'launchPad'
+          const available = playing && !busy && (!obstacle || movable)
+          const label = !obstacle ? `Place in bay ${index + 1}` : obstacle.type === 'launchPad' ? 'Launch pad'
+            : obstacle.fixed ? 'Opening Spike Trap' : `${OBSTACLES[obstacle.type].label} in bay ${index + 1}`
           return <button type="button" key={slot.id} data-slot={slot.id}
-            className={`construction-slot ${obstacle ? armed ? 'occupied' : 'arming' : ''} ${drag && !describeSlot(slot, trap) ? 'drop-available' : ''}`}
-            style={styleBox(slot)} aria-label={`Place in bay ${index + 1}`}
-            aria-disabled={!playing || busy} onFocus={() => setFocused(slot.id)} onBlur={() => setFocused(null)}
-            onClick={() => { if (playing && !busy) place(slot.id) }}>
-            {obstacle && !armed ? <Icon name="clock" size={18} /> : !obstacle ? String(index + 1).padStart(2, '0') : null}
+            className={`construction-slot ${obstacle ? 'occupied' : ''} ${movable ? 'movable' : ''} ${obstacle?.fixed || obstacle?.type === 'launchPad' ? 'signature-bay' : ''} ${drag && !describeSlot(slot, trap, drag.source) ? 'drop-available' : ''}`}
+            style={styleBox(slot)} aria-label={label}
+            {...(movable && available ? bind(obstacle.type, obstacle) : {})}
+            aria-disabled={!available} onFocus={() => setFocused(slot.id)} onBlur={() => setFocused(null)}
+            onClick={event => { if (!suppressClick(event) && available && !obstacle) place(slot.id) }}>
+            {!obstacle ? String(index + 1).padStart(2, '0') : null}
           </button>
         })}
         {preview && <div aria-hidden="true" className={`construction-preview ${message ? 'invalid' : 'valid'}`}
           data-preview-slot={target.slot?.id} style={styleBox(preview)}>
-          {target.slot && <img src={obstacleSprites[trap]} alt="" draggable="false" />}
+          {(target.slot || drag) && <img src={obstacleSprites[trap]} alt="" draggable="false" />}
         </div>}
       </div>
     </div>
     <div className="map-help" data-valid={Boolean(preview && !message)}>
-      <span>{preview ? message || `Bay ${target.slot.id.slice(4)} · ${drag ? 'Release to place' : 'Click to place'}`
-        : drag ? 'Drop over the course or press Escape to cancel.' : 'Drag a trap to a bay, or select it and click a bay.'}</span>
-      <span><i className="runner-dot" /> Runner <i className="warning-dot" /> Arming</span>
+      <span>{preview ? message || `Bay ${target.slot.id.slice(4)} · ${drag?.source ? 'Release to relocate' : drag ? 'Release to place' : 'Click to place'}`
+        : drag ? 'Drop over the course or press Escape to cancel.'
+          : dashBreak || (hoverObstacle && !hoverObstacle.fixed && !hoverObstacle.relocated && hoverObstacle.type !== 'launchPad'
+            ? 'Drag this trap to relocate it once.' : 'Drag a trap to build, or drag a placed trap to relocate it.')}</span>
+      <span><i className="runner-dot" /> Runner’s no-build buffer</span>
     </div>
     <Overview round={round} occupied={occupied} position={position} navigate={jump} />
   </section>

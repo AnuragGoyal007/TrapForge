@@ -16,7 +16,7 @@ export const COUNTDOWN_MS = 3000
 export const MAX_LIVES = 3
 export const MAX_ENERGY = 100
 export const ENERGY_REGEN_PER_SECOND = 2
-export const ACTIVATION_MS = 2000
+export const NO_BUILD_BUFFER = 64
 export const REMOVE_AFTER_MS = 5000
 export const REFUND_FRACTION = 0.5
 export const ROOM_IDLE_MS = 30 * 60 * 1000
@@ -46,6 +46,8 @@ export const PHYSICS = Object.freeze({
   dashSpeed: 710,
   dashMs: 145,
   dashCooldownMs: 850,
+  launchSpeed: 510,
+  launchJumpSpeed: 1070,
   coyoteMs: 100,
   jumpBufferMs: 120,
   invulnerabilityMs: 1400,

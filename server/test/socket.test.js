@@ -55,13 +55,13 @@ const roundEnded = state => [PHASE.INTERMISSION, PHASE.RESULTS].includes(state.p
 
 async function drive(runner, until = roundEnded) {
   const start = await runner.stateWhen(state => state.phase === PHASE.PLAYING)
-  const pits = [672, 1472, 2528].filter(edge => edge > start.round.runner.x)
+  const jumps = [428, 630, 1430, 2486].filter(x => x > start.round.runner.x)
   let index = 0
   let jumpedAt = -Infinity
   const send = state => {
     if (state.phase !== PHASE.PLAYING || until(state)) return
     const { elapsedMs, runner: avatar } = state.round
-    if (avatar.x >= pits[index] - 42) {
+    if (avatar.grounded && elapsedMs - jumpedAt >= 550 && avatar.x >= jumps[index]) {
       index++
       jumpedAt = elapsedMs
     }
@@ -106,12 +106,11 @@ test('two Socket.IO clients play both rounds, rematch, and clean up on disconnec
   assert.equal((await runner.send(C.PLACE_OBSTACLE, { type: 'slowZone', slotId: 'bay-1' })).error.code, 'WRONG_ROLE')
   const trap = await architect.send(C.PLACE_OBSTACLE, { type: 'slowZone', slotId: 'bay-1' })
   assert.ok(trap.ok)
-  const warning = await runner.stateWhen(state => state.round?.obstacles.some(item => item.id === trap.id))
-  assert.equal(warning.round.obstacles[0].active, false)
-  assert.equal(warning.round.obstacles[0].activatesAtMs - warning.round.obstacles[0].placedAtMs, 2000)
+  const placed = await runner.stateWhen(state => state.round?.obstacles.some(item => item.id === trap.id))
+  const obstacle = placed.round.obstacles.find(item => item.id === trap.id)
+  assert.equal(obstacle.active, true)
+  assert.equal(obstacle.activatesAtMs, obstacle.placedAtMs)
   assert.equal((await architect.send(C.REMOVE_OBSTACLE, { id: trap.id })).error.code, 'INVALID_REMOVAL')
-  const active = await runner.stateWhen(state => state.round?.obstacles.some(item => item.id === trap.id && item.active))
-  assert.ok(active.round.energy > warning.round.energy)
   const first = await drive(runner)
   assert.equal(first.roundResults[0].reason, 'finish')
   assert.equal(first.roundResults[0].obstaclesPlaced, 1)
@@ -125,7 +124,7 @@ test('two Socket.IO clients play both rounds, rematch, and clean up on disconnec
   const secondCountdown = await architect.stateWhen(state => state.phase === PHASE.COUNTDOWN && state.round.number === 2)
   assert.equal(secondCountdown.round.runner.lives, 3)
   assert.equal(secondCountdown.round.energy, 100)
-  assert.deepEqual(secondCountdown.round.obstacles, [])
+  assert.deepEqual(secondCountdown.round.obstacles.map(item => item.id), ['opening-spike'])
   const result = await drive(architect)
   assert.equal(result.phase, PHASE.RESULTS)
   assert.equal(result.roundResults.length, 2)
@@ -147,7 +146,7 @@ test('two Socket.IO clients play both rounds, rematch, and clean up on disconnec
   assert.equal((await outsider.send(C.JOIN_ROOM, { name: 'Third', code: created.code })).error.code, 'NOT_FOUND')
 })
 
-test('both peers see construction costs, a warning, and checkpoint respawn after the trap activates', { timeout: 20_000 }, async t => {
+test('both peers see instant placement, atomic relocation and checkpoint respawn', { timeout: 20_000 }, async t => {
   const url = await startServer(t)
   const architect = peer(url)
   const runner = peer(url)
@@ -168,7 +167,7 @@ test('both peers see construction costs, a warning, and checkpoint respawn after
   for (const [i, slot] of lastBays.entries()) {
     assert.ok((await architect.send(C.PLACE_OBSTACLE, { type: types[i], slotId: slot.id })).ok)
   }
-  const budget = await runner.stateWhen(state => state.round.obstacles.length === 3)
+  const budget = await runner.stateWhen(state => state.round.obstacles.filter(item => !item.fixed).length === 3)
   const totalCost = types.reduce((sum, type) => sum + OBSTACLES[type].cost, 0)
   assert.ok(budget.round.energy < MAX_ENERGY - totalCost + 2)
   const spikeSlot = MAP.slots[3]
@@ -177,24 +176,29 @@ test('both peers see construction costs, a warning, and checkpoint respawn after
   assert.match(insufficient.error.message, /energy/)
   assert.equal((await architect.send(C.PLACE_OBSTACLE, { type: 'spikes', slotId: 'no-such-slot' })).error.code, E.INVALID_PLACEMENT)
 
-  const nearSlot = await drive(runner, state => state.round.runner.x >= spikeSlot.x - 100)
-  assert.ok(nearSlot.round.runner.x > playing.round.runner.x)
-  assert.equal(nearSlot.round.runner.checkpoint, 1)
-  const trap = await architect.send(C.PLACE_OBSTACLE, { type: 'spikes', slotId: spikeSlot.id })
+  const originalSlot = MAP.slots[4]
+  const trap = await architect.send(C.PLACE_OBSTACLE, { type: 'spikes', slotId: originalSlot.id })
   assert.ok(trap.ok)
-  const warningFor = state => state.round.obstacles.find(item => item.id === trap.id)
-  const warnings = await Promise.all([architect.stateWhen(warningFor), runner.stateWhen(warningFor)])
-  assert.deepEqual(warningFor(warnings[0]), warningFor(warnings[1]))
-  assert.equal(warningFor(warnings[0]).active, false)
+  const findTrap = state => state.round.obstacles.find(item => item.id === trap.id)
+  const placements = await Promise.all([architect.stateWhen(findTrap), runner.stateWhen(findTrap)])
+  assert.deepEqual(findTrap(placements[0]), findTrap(placements[1]))
+  assert.equal(findTrap(placements[0]).active, true)
+  const rejected = await architect.send(C.RELOCATE_OBSTACLE, { id: trap.id, slotId: MAP.openingSpikeSlot })
+  assert.equal(rejected.error.code, E.INVALID_RELOCATION)
+  assert.ok((await runner.stateWhen(state => findTrap(state)?.slotId === originalSlot.id)))
+  const moved = await architect.send(C.RELOCATE_OBSTACLE, { id: trap.id, slotId: spikeSlot.id })
+  assert.ok(moved.ok)
+  assert.equal(moved.slotId, spikeSlot.id)
+  const movedOnBoth = state => findTrap(state)?.relocated && findTrap(state).slotId === spikeSlot.id
+  await Promise.all([architect.stateWhen(movedOnBoth), runner.stateWhen(movedOnBoth)])
+  assert.equal((await architect.send(C.RELOCATE_OBSTACLE, { id: trap.id, slotId: originalSlot.id })).error.code, E.INVALID_RELOCATION)
 
-  const onTrap = await drive(runner, state => state.round.runner.x >= spikeSlot.x + 4)
-  assert.equal(warningFor(onTrap).active, false)
-  assert.equal(onTrap.round.runner.lives, 3)
   const damaged = state => state.round.runner.lives === 2
+  await drive(runner, damaged)
   const [architectView, runnerView] = await Promise.all([architect.stateWhen(damaged), runner.stateWhen(damaged)])
   for (const view of [architectView, runnerView]) {
-    assert.equal(warningFor(view).active, true)
-    assert.equal(view.round.runner.x, MAP.checkpoints[0])
+    assert.equal(findTrap(view).active, true)
+    assert.ok(view.round.runner.x >= MAP.checkpoints[0] && view.round.runner.x < MAP.checkpoints[0] + 20)
     assert.equal(view.round.runner.checkpoint, 1)
     assert.ok(view.round.runner.invulnerableMs > 0)
   }

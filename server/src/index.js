@@ -45,7 +45,10 @@ export function createGameServer({ clientOrigin = process.env.CLIENT_ORIGIN } = 
       const broadcastTick = simulationTicks % SNAPSHOT_INTERVAL_TICKS === 0
       for (const room of rooms.values()) {
         const phaseBefore = room.phase
-        if (stepRound(room) && (broadcastTick || room.phase !== phaseBefore)) publish(room)
+        const dashBreakBefore = room.round?.dashBreak
+        if (stepRound(room) && (broadcastTick || room.phase !== phaseBefore || room.round?.dashBreak !== dashBreakBefore)) {
+          publish(room)
+        }
       }
     }
   }, 8)

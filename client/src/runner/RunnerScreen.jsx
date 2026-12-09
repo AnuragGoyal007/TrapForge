@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { PHASE, PHYSICS } from '../../../shared/constants.js'
 import { MAP } from '../../../shared/map.js'
 import GameCanvas from './GameCanvas.jsx'
+import { dashBreakCaption } from '../components/courseEffects.js'
 import { useRunnerInput } from './useRunnerInput.js'
 import './runner.css'
 
@@ -43,6 +44,7 @@ export default function RunnerScreen({ state, socket, audio }) {
   const { runner, remainingMs } = round
   const progress = Math.floor(runner.progress * 100)
   const cooldown = runner.dashCooldownMs / 1000
+  const dashBreak = dashBreakCaption(round)
 
   return (
     <section className="tf-runner" aria-label="Runner controls and game">
@@ -51,6 +53,9 @@ export default function RunnerScreen({ state, socket, audio }) {
           <p className="tf-round">Runner <span /> Round {round.number} / 2</p>
           <h1>{MAP.name}</h1>
         </div>
+        <p className="tf-break" data-ready={runner.dashBreakAvailable}>
+          <strong>Dash Break</strong><span>{runner.dashBreakAvailable ? '1 charge' : 'Refills at checkpoint'}</span>
+        </p>
       </header>
 
       <div className="tf-runner-hud">
@@ -76,6 +81,7 @@ export default function RunnerScreen({ state, socket, audio }) {
 
       <div className="tf-course">
         <GameCanvas round={round} sound={audio} />
+        {dashBreak && <span className="tf-break-notice" role="status">{dashBreak}</span>}
         {phase === PHASE.COUNTDOWN && (
           <div className="tf-overlay" aria-live="polite">
             <span>{round.number === 2 ? 'Roles switched' : 'Get ready'}</span>
@@ -96,7 +102,7 @@ export default function RunnerScreen({ state, socket, audio }) {
       <footer className="tf-controls" aria-label="Keyboard controls">
         <span><kbd>A</kbd> <kbd>D</kbd> <kbd>←</kbd> <kbd>→</kbd> Move</span>
         <span><kbd>W</kbd> <kbd>Space</kbd> Jump</span>
-        <span><kbd>Shift</kbd> Dash</span>
+        <span><kbd>Shift</kbd> Dash through a spike to launch</span>
       </footer>
     </section>
   )

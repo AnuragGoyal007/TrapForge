@@ -20,7 +20,8 @@ import { ROLE, ROOM_CODE_ALPHABET } from './constants.js'
  *   'match:rematch': Record<string, never>,
  *   'runner:input': RunnerInput,
  *   'architect:place': {type:ObstacleType, slotId:string},
- *   'architect:remove': {id:string}
+ *   'architect:remove': {id:string},
+ *   'architect:relocate': {id:string, slotId:string}
  * }} ClientPayloads
  */
 /**
@@ -33,7 +34,8 @@ import { ROLE, ROOM_CODE_ALPHABET } from './constants.js'
  *   'match:rematch': Acknowledgement,
  *   'runner:input': Acknowledgement,
  *   'architect:place': Acknowledgement<{id:string}>,
- *   'architect:remove': Acknowledgement<{refund:number}>
+ *   'architect:remove': Acknowledgement<{refund:number}>,
+ *   'architect:relocate': Acknowledgement<{id:string, slotId:string}>
  * }} ClientAcknowledgements
  */
 /**
@@ -47,12 +49,14 @@ import { ROLE, ROOM_CODE_ALPHABET } from './constants.js'
  * @typedef {Object} Obstacle
  * @property {string} id
  * @property {string} slotId
- * @property {ObstacleType} type
+ * @property {ObstacleType|'launchPad'} type
  * @property {number} placedAtMs
  * @property {number} activatesAtMs
  * @property {number} removableAtMs
  * @property {boolean} active
  * @property {boolean} broken
+ * @property {boolean} fixed
+ * @property {boolean} relocated
  * @property {Rect} bounds
  * @property {boolean} solid
  * @property {boolean} hazard
@@ -84,10 +88,11 @@ import { ROLE, ROOM_CODE_ALPHABET } from './constants.js'
  * @property {number} elapsedMs
  * @property {number} remainingMs
  * @property {number} energy
+ * @property {{stage:'converted'|'launched', slotId:string, bounds:Rect, atMs:number}|null} dashBreak
  * @property {Rect & {vx:number, vy:number, facing:number, grounded:boolean, lives:number,
  *   coins:number, maxProgressPx:number, checkpoint:number, progress:number,
  *   invulnerableMs:number, dashCooldownMs:number, damageNumber:number,
- *   jumpNumber:number, dashNumber:number}} runner
+ *   jumpNumber:number, dashNumber:number, dashBreakAvailable:boolean}} runner
  * @property {Obstacle[]} obstacles
  * @property {string[]} collectedCoinIds
  */

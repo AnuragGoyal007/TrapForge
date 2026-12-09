@@ -11,7 +11,7 @@ Open the URL Vite prints in two browser windows. For two laptops on the same LAN
 
 1. Enter a display name in each window. Create a room in the first window and copy its six-character code. Join with that code in the second window.
 2. Pick one Architect and one Runner. Select **Ready up** in both windows.
-3. As Architect, choose a trap and click a numbered bay. Pan with the overview, viewport scrollbar, or arrow buttons. **Find Runner** centers the viewport on the Runner. The server confirms each placement and removal. An amber warning marks a trap during its two-second arming delay. Removal unlocks after five seconds.
+3. As Architect, drag a trap onto a numbered bay to place it instantly. Drag a deployed trap to move it once. A cyan outline marks the Runner’s no-build buffer. Use the overview or **Find Runner** to follow the action. As Runner, dash through the opening spike in Bay 2 and keep moving right to reach the upper catwalk.
 4. When Round 1 ends, select **Ready for Round 2** in both windows. The server assigns the swapped roles and starts a fresh countdown.
 5. After the match, both players can request a rematch. **Exit room** returns a player to the landing page.
 

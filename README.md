@@ -2,7 +2,7 @@
 
 **Build the Danger. Beat the Odds.**
 
-TrapForge is a competitive two-player browser platformer. The Architect builds a live obstacle course while the Runner races through Neon Foundry. Both players face the other player’s traps once each match.
+TrapForge is a competitive two-player browser platformer. The Architect builds a live obstacle course while the Runner races through Neon Foundry. **Dash Break** lets the Runner turn a Spike Trap into a one-use launch pad, giving the Architect a new route to defend. Both players face the other player’s traps once each match.
 
 ## Local development
 
@@ -17,8 +17,8 @@ To change the backend port in development, set `PORT` and set `TRAPFORGE_API_ORI
 
 1. Connect both laptops to the same network. Start `npm run dev` on one laptop and open the Vite **Network** URL on both. If necessary, allow the Vite port through the host’s firewall for the private network.
 2. Enter a name on each laptop. Create a room on one and join with its six-character code on the other. Choose different roles and select **Ready up**.
-3. As Architect, drag a trap into a marked bay or select it and click a bay. The preview snaps to nearby available bays. Hold the trap near the left or right viewport edge to pan. Press **Escape** or release outside the viewport to cancel. You start with 100 energy and regenerate two per second up to 100. Traps show a two-second warning before activation. Removal unlocks after five seconds and refunds up to half the purchase cost. The server checks placements against the Runner, existing obstacles, and protected areas.
-4. As Runner, use **A/D** or the arrow keys to move, **W/Space** to jump, and **Shift** to dash. You have three lives. Collect coins, use checkpoints, and reach the finish within three minutes. The Architect wins the round if time or lives run out.
+3. As Architect, press a trap to preview it, then drop it in a marked bay. You can also select and click a bay. Traps become active on server acceptance. A cyan no-build buffer follows the Runner, and the server checks the trap’s full movement bounds against it, protected areas, and the reserved route. Drag a deployed trap to relocate it once at no energy cost. A rejected move leaves it in its original bay. Hold near the viewport edges to pan. **Escape** or a drop outside cancels the drag. Removal unlocks after five seconds and refunds up to half the purchase cost.
+4. As Runner, use **A/D** or the arrow keys to move, **W/Space** to jump, and **Shift** to dash. Dash through the fixed spike in Bay 2 and keep moving right to reach the upper catwalk. A normal jump saves the charge. Dash Break refills once at each checkpoint and stays spent if you lose a life in the same section. You have three lives and three minutes to finish.
 5. Check that both screens show the new trap, energy changes, hits, remaining time, and progress. At intermission, ready up on both laptops. Verify that the roles switch and the new round resets the map.
 6. After Round 2, compare the results on both screens. A finish beats a failed run, then the fastest finish or greatest distance decides. Remaining lives break ties. Equal results produce a draw. Both players can vote for a rematch.
 
@@ -51,6 +51,7 @@ Use the names exported by `shared/events.js` and the payload types in `shared/co
 | `lobby:ready` | `{ ready: true or false }` | Acknowledgement |
 | `architect:place` | `{ type, slotId }` | `{ id }` |
 | `architect:remove` | `{ id }` | `{ refund }` in energy |
+| `architect:relocate` | `{ id, slotId }` | `{ id, slotId }` |
 | `runner:input` | `{ left, right, jump, dash }` boolean flags | Optional acknowledgement |
 | `match:rematch` | `{}` | Acknowledgement |
 
@@ -64,6 +65,6 @@ The server publishes complete `game:state` snapshots to both room members. Store
 | `intermission` | Show the first result. The player roles already reflect Round 2. Both players must ready up before the map resets and the next countdown starts. |
 | `results` | Show `roundResults` and `winnerId` (null for a draw). Two rematch votes return both players to the lobby. |
 
-The Architect can draw previews from `MAP.slots`, `MAP.platforms` and `MAP.protectedAreas` in `shared/map.js`, using `OBSTACLES` for labels and pricing. A slot is unavailable when occupied or overlapped by the Runner. Use `round.elapsedMs` against each obstacle's `activatesAtMs` and `removableAtMs`, and draw active shapes at the server-provided `bounds`. `round.energy`, `round.remainingMs`, `round.runner`, and the top-level `activity` supply the Architect HUD. Obstacles arm after two seconds and can be removed after five seconds. The server validates all actions.
+The Architect uses `MAP.slots`, `MAP.protectedAreas`, and `MAP.routeClearance` to preview legal bays. The shared `buildBuffer` and `obstacleEnvelope` functions give the same preview geometry the server validates. Draw accepted traps at their server-provided `bounds`. `round.dashBreak` reports the latest conversion or launch, and `round.runner.dashBreakAvailable` reports the charge. Both clients receive updates immediately on placement, relocation, conversion, and launch. A fixed opening spike and a converted launch pad cannot be relocated or refunded.
 
 The Runner uses A/D or the arrow keys to move, W/Space/Up to jump, and Shift to dash through traps. Holding jump gives more height. Checkpoints restore position after damage. Falling into a pit always costs one life. Coins are tracked separately from the match score.

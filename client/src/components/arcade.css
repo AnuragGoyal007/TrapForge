@@ -224,8 +224,9 @@ h1, h2, h3, p { margin: 0; }
 .construction-slot, .construction-preview { position: absolute; display: grid; place-items: center; border: 1px dashed #ae91e4; background: #9870ee19; color: #d2c0f2; font: 750 10px var(--mono); }
 .construction-slot[aria-disabled="true"] { cursor: default; }
 .construction-slot.occupied { background: transparent; border-color: #7c537d; }
-.construction-slot.arming { color: var(--yellow); border-color: var(--yellow); background: #e3b95329; animation: arm-warning .65s infinite alternate; }
-@keyframes arm-warning { to { background: #e3b95345; } }
+.construction-slot.movable:not([aria-disabled="true"]) { cursor: grab; }
+.construction-slot.movable:not([aria-disabled="true"]):active { cursor: grabbing; }
+.construction-slot.signature-bay { border-color: #77ecd1; background: #70d0bb12; }
 .construction-slot.drop-available { border-color: #85ddb3; background: #73c9a223; }
 .construction-preview { z-index: 1; pointer-events: none; border: 0; outline: 2px solid var(--preview-color); outline-offset: 2px; }
 .construction-preview img { width: 100%; height: 100%; object-fit: fill; opacity: .73; }
@@ -238,7 +239,6 @@ h1, h2, h3, p { margin: 0; }
 .map-help span:last-child { white-space: nowrap; }
 .map-help i, .activity li i { display: inline-block; width: 6px; height: 6px; border-radius: 2px; margin-right: 3px; background: var(--purple); }
 .map-help .runner-dot { background: var(--cyan); }
-.map-help .warning-dot { background: var(--yellow); margin-left: 6px; }
 .trap-library, .obstacle-monitor, .activity { padding: 12px; }
 .trap-list { margin-top: 8px; display: grid; gap: 4px; }
 .trap-card { width: 100%; min-height: 44px; display: flex; gap: 8px; align-items: center; padding: 4px 8px; border: 1px solid #322d45; border-radius: 3px; background: #171726; text-align: left; transition: background .12s, border-color .12s; cursor: grab; user-select: none; }
@@ -262,13 +262,14 @@ h1, h2, h3, p { margin: 0; }
 .deployed-list li > svg { color: var(--purple); }
 .deployed-list small { color: var(--muted); font-size: 11px; }
 .obstacle-status { color: var(--muted); font: 600 10px var(--mono); }
-.obstacle-status.arming { color: var(--yellow); }
+.deployed-sprite { width: 18px; height: 18px; object-fit: contain; }
 .remove-button { min-width: 75px; }
 .activity ol { max-height: 188px; overflow-y: auto; scrollbar-width: thin; }
 .activity li { display: flex; gap: 5px; align-items: baseline; color: var(--muted); font-size: 12px; padding: 5px 0; border-top: 1px solid var(--frame); line-height: 1.4; }
 .activity li i { flex: none; }
 .activity li[data-kind="damage"] i { background: var(--danger); }
-.activity li[data-kind="armed"] i, .activity li[data-kind="coin"] i { background: var(--yellow); }
+.activity li[data-kind="dashBreak"] i { background: var(--cyan); }
+.activity li[data-kind="coin"] i { background: var(--yellow); }
 .activity li[data-kind="checkpoint"] i { background: var(--cyan); }
 
 @media (max-width: 980px) {
@@ -306,7 +307,7 @@ h1, h2, h3, p { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }
-  .arena-orbit, .arena-pixel-runner, .arena-sparks, .construction-slot.arming { animation: none; }
+  .arena-orbit, .arena-pixel-runner, .arena-sparks { animation: none; }
   .arcade-meter > span { transition: none; }
   .architect-view, .runner-view { animation: none; }
 }
